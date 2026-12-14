@@ -1,0 +1,33 @@
+services:
+  habitwork-builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    volumes:
+      - ./app:/app/app
+      - habitwork-gradle:/root/.gradle
+    command: gradle :app:assembleDebug --no-daemon
+
+  habitwork-runtime:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    volumes:
+      - ./app/build/outputs/apk:/app/output
+    ports:
+      - "5005:5005"
+    command: bash -c "apktool d /app/habitwork.apk -o /app/decompiled && echo 'APK decompiled to /app/decompiled' && sleep infinity"
+
+  habitwork-install:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    volumes:
+      - ./app/build/outputs/apk:/app/output
+    command: bash -c "echo 'APK ready at /app/habitwork.apk' && ls -la /app/habitwork.apk"
+
+volumes:
+  habitwork-gradle:

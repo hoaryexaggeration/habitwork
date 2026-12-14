@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_accent">#7c5cff</color>
+    <color name="brand_accent_variant">#9b7fff</color>
+    <color name="brand_background">#0e1116</color>
+    <color name="brand_surface">#14181f</color>
+    <color name="brand_surface_variant">#1e242d</color>
+    <color name="brand_outline">#2d3440</color>
+    <color name="brand_on_background">#e8e8e8</color>
+    <color name="brand_on_surface">#e8e8e8</color>
+    <color name="brand_on_surface_variant">#a0a8b8</color>
+    <color name="brand_primary">#7c5cff</color>
+    <color name="brand_on_primary">#ffffff</color>
+    <color name="brand_secondary">#00d4aa</color>
+    <color name="brand_on_secondary">#0e1116</color>
+    <color name="brand_error">#ff6b6b</color>
+    <color name="brand_on_error">#0e1116</color>
+    <color name="brand_success">#00d4aa</color>
+    <color name="brand_warning">#ffb84d</color>
+    <color name="ic_launcher_background">#14181f</color>
+    
+    <!-- Streak colors -->
+    <color name="streak_fire">#ff6b35</color>
+    <color name="streak_fire_light">#ff9f1c</color>
+    <color name="streak_water">#00d4aa</color>
+    <color name="streak_earth">#8b7355</color>
+    <color name="streak_air">#7c5cff</color>
+</resources>
