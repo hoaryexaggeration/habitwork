@@ -12,3 +12,6 @@ local.properties
 captures/
 .cxx/
 *.zip
+
+# Local audit reports and build logs
+auditreport/

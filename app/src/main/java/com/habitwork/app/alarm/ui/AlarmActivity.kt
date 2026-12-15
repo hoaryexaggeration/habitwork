@@ -19,6 +19,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import androidx.lifecycle.viewModelScope
 import com.habitwork.app.HabitWorkApp
 import com.habitwork.app.alarm.AlarmManagerHelper
 import com.habitwork.app.alarm.AlarmRingService
+import com.habitwork.app.data.db.HabitKind
 import com.habitwork.app.data.repository.HabitRepository
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.Dispatchers
@@ -65,14 +67,20 @@ class AlarmActivity : ComponentActivity() {
                 habitId = habitId,
                 habitName = habitName,
                 viewModel = viewModel,
-                onDismiss = { finish() }
+                onDismiss = { finish() },
+                onMissing = {
+                    stopService(Intent(this@AlarmActivity, AlarmRingService::class.java))
+                    finish()
+                }
             )
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        stopService(Intent(this, AlarmRingService::class.java))
+        if (isFinishing) {
+            stopService(Intent(this, AlarmRingService::class.java))
+        }
     }
 }
 
@@ -81,9 +89,20 @@ fun AlarmScreen(
     habitId: Long,
     habitName: String,
     viewModel: AlarmViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onMissing: () -> Unit
 ) {
     var showSnoozeOptions by remember { mutableStateOf(false) }
+    var habitKind by remember { mutableStateOf<HabitKind?>(null) }
+
+    LaunchedEffect(habitId) {
+        val habit = viewModel.loadHabit(habitId)
+        if (habit == null || !HabitUtils.shouldTriggerAlarm(habit)) {
+            onMissing()
+        } else {
+            habitKind = habit.kind
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -128,17 +147,19 @@ fun AlarmScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Button(
-                            onClick = {
-                                viewModel.handleRelapse(habitId)
-                                onDismiss()
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("I Relapsed", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        if (habitKind == HabitKind.ABSTINENCE) {
+                            Button(
+                                onClick = {
+                                    viewModel.handleRelapse(habitId)
+                                    onDismiss()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("I Relapsed", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
 
                         Button(
@@ -225,9 +246,12 @@ class AlarmViewModel(
 ) : ViewModel() {
     private val appContext = context.applicationContext
 
+    suspend fun loadHabit(habitId: Long) = repository.getHabit(habitId)
+
     fun handleRelapse(habitId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             val habit = repository.getHabit(habitId) ?: return@launch
+            if (habit.kind != HabitKind.ABSTINENCE) return@launch
             val updated = HabitUtils.relapse(habit)
             repository.updateHabit(updated)
             AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
@@ -244,7 +268,7 @@ class AlarmViewModel(
     }
 
     fun handleSnooze(habitId: Long, habitName: String, minutes: Int) {
-        AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
+        AlarmManagerHelper.cancelSnooze(appContext, habitId)
         AlarmManagerHelper.scheduleSnooze(appContext, habitId, habitName, minutes)
     }
 }

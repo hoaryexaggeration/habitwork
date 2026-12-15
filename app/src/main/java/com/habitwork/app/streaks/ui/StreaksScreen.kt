@@ -1,5 +1,11 @@
 package com.habitwork.app.streaks.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,10 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.data.db.HabitKind
@@ -59,6 +67,18 @@ fun StreaksScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var showNotificationExplanation by remember { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Tracking works with or without notification permission */ }
+
+    fun markNotificationAsked() {
+        context.getSharedPreferences(NOTIFICATION_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(NOTIFICATION_ASKED_KEY, true)
+            .apply()
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -120,10 +140,61 @@ fun StreaksScreen(
             onDismiss = { showAddDialog = false },
             onSave = { name, kind, hour, minute ->
                 viewModel.addHabit(name, kind, hour, minute)
+                val hasAlarm = hour != null && minute != null
+                val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED &&
+                    !context.getSharedPreferences(NOTIFICATION_PREFS, Context.MODE_PRIVATE)
+                        .getBoolean(NOTIFICATION_ASKED_KEY, false)
+                if (hasAlarm && needsPermission) {
+                    showNotificationExplanation = true
+                }
+            }
+        )
+    }
+
+    if (showNotificationExplanation) {
+        AlertDialog(
+            onDismissRequest = {
+                markNotificationAsked()
+                showNotificationExplanation = false
+            },
+            title = { Text("Allow alarm notifications?") },
+            text = {
+                Text(
+                    "HabitWork needs notification permission to show habit alarms and full-screen reminders. " +
+                        "You can still track habits without it."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        markNotificationAsked()
+                        showNotificationExplanation = false
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                ) {
+                    Text("Allow")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        markNotificationAsked()
+                        showNotificationExplanation = false
+                    }
+                ) {
+                    Text("Not now")
+                }
             }
         )
     }
 }
+
+private const val NOTIFICATION_PREFS = "habitwork_settings"
+private const val NOTIFICATION_ASKED_KEY = "notification_permission_asked"
 
 @Composable
 fun EmptyStreaksState(onAddHabit: () -> Unit) {

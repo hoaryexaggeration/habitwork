@@ -15,7 +15,6 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent.action
         when (action) {
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_LOCKED_BOOT_COMPLETED,
             "android.intent.action.TIME_SET",
             "android.intent.action.TIMEZONE_CHANGED" -> {
                 rescheduleAlarms(context)

@@ -79,8 +79,10 @@ class StreaksViewModel(
                 alarmMinute = alarmMinute,
                 createdAt = LocalDateTime.now()
             )
-            repository.insertHabit(habit)
-            rescheduleAlarm(habit)
+            val habitId = repository.insertHabit(habit)
+            if (habitId > 0) {
+                rescheduleAlarm(habit.copy(id = habitId))
+            }
         }
     }
 
@@ -88,6 +90,7 @@ class StreaksViewModel(
         viewModelScope.launch {
             repository.deleteHabit(habitId)
             AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
+            AlarmManagerHelper.cancelSnooze(appContext, habitId)
         }
     }
 
