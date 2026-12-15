@@ -20,8 +20,7 @@ import java.time.LocalDateTime
 data class PlannerState(
     val tasks: List<TaskEntity> = emptyList(),
     val selectedDayKey: String = DateUtils.todayKey(),
-    val isLoading: Boolean = false,
-    val error: String? = null
+    val isLoading: Boolean = false
 )
 
 class PlannerViewModel(private val repository: TaskRepository) : ViewModel() {

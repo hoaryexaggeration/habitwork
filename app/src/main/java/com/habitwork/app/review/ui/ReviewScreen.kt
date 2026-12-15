@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.data.db.ReviewItemEntity
 import com.habitwork.app.data.db.ReviewItemStatus
+import com.habitwork.app.ui.theme.HabitColors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,15 +97,10 @@ fun ReviewScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val mood = state.review?.mood
-                if (mood == null) {
-                    MoodSelector(
-                        currentMood = null,
-                        onMoodChange = { viewModel.updateMood(it) }
-                    )
-                } else {
-                    MoodDisplay(mood = mood)
-                }
+                MoodSelector(
+                    currentMood = state.review?.mood,
+                    onMoodChange = { viewModel.updateMood(it) }
+                )
 
                 Text(
                     text = "Review Items",
@@ -188,14 +184,14 @@ fun ReviewScreen(
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = "Complete",
-                                tint = Color(0xFF00D4AA),
+                                tint = MaterialTheme.colorScheme.secondary,
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
                                 text = "Review Completed!",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF00D4AA)
+                                color = MaterialTheme.colorScheme.secondary
                             )
                             Text(
                                 text = "Great job reflecting on your day",
@@ -222,11 +218,11 @@ fun MoodSelector(
     currentMood: Int?,
     onMoodChange: (Int) -> Unit
 ) {
-    var mood by remember { mutableStateOf(currentMood ?: 5) }
+    var mood by remember(currentMood) { mutableStateOf(currentMood ?: 5) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E242D))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -274,36 +270,6 @@ fun MoodSelector(
 }
 
 @Composable
-fun MoodDisplay(mood: Int) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = moodColor(mood).copy(alpha = 0.2f)
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "Today's Mood: $mood/10",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = moodColor(mood)
-            )
-            Text(
-                text = moodDescription(mood),
-                fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 fun ReviewItemCard(
     item: ReviewItemEntity,
     onToggle: () -> Unit,
@@ -315,9 +281,9 @@ fun ReviewItemCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDone) Color(0xFF00D4AA).copy(alpha = 0.1f)
-            else if (isMissed) Color(0xFFFF6B6B).copy(alpha = 0.1f)
-            else Color(0xFF1E242D)
+            containerColor = if (isDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)
+            else if (isMissed) MaterialTheme.colorScheme.error.copy(alpha = 0.1f)
+            else MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Row(
@@ -331,14 +297,14 @@ fun ReviewItemCard(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(
-                        if (isDone) Color(0xFF00D4AA)
-                        else if (isMissed) Color(0xFFFF6B6B)
+                        if (isDone) MaterialTheme.colorScheme.secondary
+                        else if (isMissed) MaterialTheme.colorScheme.error
                         else Color.Transparent
                     )
                     .border(
                         width = 2.dp,
-                        color = if (isDone) Color(0xFF00D4AA)
-                        else if (isMissed) Color(0xFFFF6B6B)
+                        color = if (isDone) MaterialTheme.colorScheme.secondary
+                        else if (isMissed) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.outline,
                         shape = CircleShape
                     ),
@@ -367,9 +333,9 @@ fun ReviewItemCard(
 
             IconButton(onClick = onToggle) {
                 Icon(
-                    imageVector = if (isDone) Icons.Default.Undo else Icons.Default.CheckCircle,
+                    imageVector = if (isDone) Icons.AutoMirrored.Filled.Undo else Icons.Default.CheckCircle,
                     contentDescription = if (isDone) "Mark pending" else "Mark done",
-                    tint = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF00D4AA)
+                    tint = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary
                 )
             }
 
@@ -430,9 +396,9 @@ fun AddReviewItemDialog(
 }
 
 fun moodColor(mood: Int): Color = when {
-    mood <= 3 -> Color(0xFFFF6B6B)
-    mood <= 6 -> Color(0xFFFFB84D)
-    else -> Color(0xFF00D4AA)
+    mood <= 3 -> HabitColors.Error
+    mood <= 6 -> HabitColors.Warning
+    else -> HabitColors.Secondary
 }
 
 fun moodDescription(mood: Int): String = when {

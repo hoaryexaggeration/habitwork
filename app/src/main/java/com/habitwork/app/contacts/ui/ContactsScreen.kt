@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.data.db.AccountabilityContactEntity
 import com.habitwork.app.ui.TimePickerDialog
+import com.habitwork.app.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -171,7 +171,7 @@ fun ContactCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1E242D)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Column(
@@ -220,7 +220,7 @@ fun ContactCard(
             ) {
                 Text(
                     text = if (contact.sendDaily) {
-                        "Daily check-in at ${String.format("%02d:%02d", contact.dailyHour, contact.dailyMinute)}"
+                        "Daily check-in at ${DateUtils.formatTime(contact.dailyHour, contact.dailyMinute)}"
                     } else {
                         "Daily check-in off"
                     },
@@ -234,8 +234,8 @@ fun ContactCard(
                     checked = contact.sendDaily,
                     onCheckedChange = { onToggleDaily() },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFF00D4AA),
-                        checkedTrackColor = Color(0xFF00D4AA).copy(alpha = 0.3f),
+                        checkedThumbColor = MaterialTheme.colorScheme.secondary,
+                        checkedTrackColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
                         uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
@@ -301,8 +301,8 @@ fun AddContactDialog(
                         checked = sendDaily,
                         onCheckedChange = { sendDaily = it },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF00D4AA),
-                            checkedTrackColor = Color(0xFF00D4AA).copy(alpha = 0.3f)
+                            checkedThumbColor = MaterialTheme.colorScheme.secondary,
+                            checkedTrackColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
                         )
                     )
                 }
@@ -319,7 +319,7 @@ fun AddContactDialog(
                                 containerColor = MaterialTheme.colorScheme.primary
                             )
                         ) {
-                            Text(String.format("%02d:%02d", dailyHour, dailyMinute))
+                            Text(DateUtils.formatTime(dailyHour, dailyMinute))
                         }
                     }
                 }

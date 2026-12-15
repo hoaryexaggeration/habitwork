@@ -5,3 +5,9 @@ app/build
 .idea
 *.iml
 local.properties
+.freebuff/
+.DS_Store
+*.keystore
+*.jks
+captures/
+.cxx/

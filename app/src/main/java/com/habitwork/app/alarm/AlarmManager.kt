@@ -7,18 +7,16 @@ import android.content.Intent
 import android.os.Build
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.util.HabitUtils
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 object AlarmManagerHelper {
 
-    private const val ALARM_ACTION = "com.habitwork.app.ALARM"
-    private const val SNOOZE_ACTION = "com.habitwork.app.SNOOZE"
+    private const val SNOOZE_REQUEST_OFFSET = 10000
 
     fun scheduleHabitAlarms(context: Context, habits: List<HabitEntity>) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        
+
         habits.forEach { habit ->
             if (HabitUtils.shouldTriggerAlarm(habit)) {
                 scheduleSingleAlarm(context, alarmManager, habit)
@@ -31,54 +29,31 @@ object AlarmManagerHelper {
         val triggerAtMillis = alarmTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
         val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = ALARM_ACTION
+            action = AlarmReceiver.ALARM_ACTION
             putExtra("habit_id", habit.id)
             putExtra("habit_name", habit.name)
-        }
-
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             habit.id.toInt(),
             intent,
-            flags
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setExact(
-                AlarmManager.RTC_WAKEUP,
-                triggerAtMillis,
-                pendingIntent
-            )
-        }
+        setExactAlarm(alarmManager, triggerAtMillis, pendingIntent)
     }
 
     fun cancelHabitAlarm(context: Context, habitId: Long) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = ALARM_ACTION
-        }
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
+            action = AlarmReceiver.ALARM_ACTION
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             habitId.toInt(),
             intent,
-            flags
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         alarmManager.cancel(pendingIntent)
     }
@@ -88,55 +63,54 @@ object AlarmManagerHelper {
         val triggerAtMillis = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(minutes.toLong())
 
         val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = SNOOZE_ACTION
+            action = AlarmReceiver.SNOOZE_ACTION
             putExtra("habit_id", habitId)
             putExtra("habit_name", habitName)
         }
 
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-
         val pendingIntent = PendingIntent.getBroadcast(
             context,
-            habitId.toInt() + 10000, // Different request code for snooze
+            habitId.toInt() + SNOOZE_REQUEST_OFFSET,
             intent,
-            flags
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        setExactAlarm(alarmManager, triggerAtMillis, pendingIntent)
+    }
+
+    fun cancelSnooze(context: Context, habitId: Long) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.SNOOZE_ACTION
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            habitId.toInt() + SNOOZE_REQUEST_OFFSET,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        alarmManager.cancel(pendingIntent)
+    }
+
+    private fun setExactAlarm(
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long,
+        pendingIntent: PendingIntent
+    ) {
+        val canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        if (canUseExact) {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 triggerAtMillis,
                 pendingIntent
             )
         } else {
-            alarmManager.setExact(
+            alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 triggerAtMillis,
                 pendingIntent
             )
         }
-    }
-
-    fun cancelSnooze(context: Context, habitId: Long) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = SNOOZE_ACTION
-        }
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            habitId.toInt() + 10000,
-            intent,
-            flags
-        )
-        alarmManager.cancel(pendingIntent)
     }
 }

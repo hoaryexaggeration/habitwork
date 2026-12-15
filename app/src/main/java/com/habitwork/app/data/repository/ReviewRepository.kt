@@ -24,6 +24,7 @@ class ReviewRepository(private val db: AppDatabase) {
     suspend fun deleteItem(id: Long) = db.reviewDao().deleteItem(id)
 
     suspend fun initializeDefaultItems(dayKey: String) {
+        if (db.reviewDao().itemsForDay(dayKey).isNotEmpty()) return
         val defaultItems = listOf(
             "Did I stick to my habits?",
             "Did I complete my tasks?",

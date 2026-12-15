@@ -3,9 +3,6 @@ package com.habitwork.app.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import com.habitwork.app.R
 import com.habitwork.app.alarm.ui.AlarmActivity
 
 class AlarmReceiver : BroadcastReceiver() {
