@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.data.db.HabitKind
 import com.habitwork.app.data.db.HabitState
 import com.habitwork.app.ui.TimePickerDialog
+import com.habitwork.app.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,12 +172,13 @@ fun HabitCard(
 ) {
     val habitEntity = habit.habit
     val isAbstinence = habitEntity.kind == HabitKind.ABSTINENCE
-    val streakColor = if (isAbstinence) Color(0xFF00D4AA) else Color(0xFF7C5CFF)
+    val streakColor = if (isAbstinence) MaterialTheme.colorScheme.secondary
+    else MaterialTheme.colorScheme.primary
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF1E242D)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Column(
@@ -254,7 +255,7 @@ fun HabitCard(
                 } else {
                     Button(
                         onClick = onRelapse,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B6B)),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Relapse")
@@ -337,7 +338,7 @@ fun AddHabitDialog(
                     ) {
                         Text(
                             if (alarmHour != null) {
-                                String.format("%02d:%02d", alarmHour ?: 0, alarmMinute ?: 0)
+                                DateUtils.formatTime(alarmHour ?: 0, alarmMinute ?: 0)
                             } else {
                                 "Set time"
                             }

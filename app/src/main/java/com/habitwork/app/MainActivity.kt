@@ -18,11 +18,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,6 +33,7 @@ import com.habitwork.app.contacts.ui.ContactsScreen
 import com.habitwork.app.planner.ui.PlannerScreen
 import com.habitwork.app.review.ui.ReviewScreen
 import com.habitwork.app.streaks.ui.StreaksScreen
+import com.habitwork.app.ui.theme.HabitWorkTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,32 +49,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-}
-
-private val HabitWorkColorScheme = darkColorScheme(
-    primary = Color(0xFF7C5CFF),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF2D2440),
-    onPrimaryContainer = Color(0xFFD9CCFF),
-    secondary = Color(0xFF00D4AA),
-    onSecondary = Color(0xFF0E1116),
-    background = Color(0xFF0E1116),
-    onBackground = Color(0xFFE8E8E8),
-    surface = Color(0xFF14181F),
-    onSurface = Color(0xFFE8E8E8),
-    surfaceVariant = Color(0xFF1E242D),
-    onSurfaceVariant = Color(0xFFA0A8B8),
-    outline = Color(0xFF2D3440),
-    error = Color(0xFFFF6B6B),
-    onError = Color(0xFF0E1116),
-)
-
-@Composable
-fun HabitWorkTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = HabitWorkColorScheme,
-        content = content
-    )
 }
 
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {

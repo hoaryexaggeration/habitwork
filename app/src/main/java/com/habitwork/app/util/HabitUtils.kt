@@ -3,35 +3,14 @@ package com.habitwork.app.util
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
 import com.habitwork.app.data.db.HabitState
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneOffset
 
 object HabitUtils {
 
     fun calculateCurrentStreak(habit: HabitEntity): Long {
-        return when (habit.kind) {
-            HabitKind.ABSTINENCE -> calculateAbstinenceStreak(habit)
-            HabitKind.ROUTINE -> calculateRoutineStreak(habit)
-        }
-    }
-
-    private fun calculateAbstinenceStreak(habit: HabitEntity): Long {
         if (habit.state == HabitState.RELAPSED) return 0
         if (habit.streakStartEpochMillis == 0L) return 0
-        
-        val startDate = LocalDateTime.ofEpochSecond(habit.streakStartEpochMillis / 1000, 0, ZoneOffset.UTC).toLocalDate()
-        val today = LocalDate.now()
-        return java.time.temporal.ChronoUnit.DAYS.between(startDate, today)
-    }
-
-    private fun calculateRoutineStreak(habit: HabitEntity): Long {
-        if (habit.state == HabitState.RELAPSED) return 0
-        if (habit.streakStartEpochMillis == 0L) return 0
-        
-        val startDate = LocalDateTime.ofEpochSecond(habit.streakStartEpochMillis / 1000, 0, ZoneOffset.UTC).toLocalDate()
-        val today = LocalDate.now()
-        return java.time.temporal.ChronoUnit.DAYS.between(startDate, today) + 1
+        return DateUtils.streakDays(habit.streakStartEpochMillis, System.currentTimeMillis())
     }
 
     fun formatStreak(habit: HabitEntity): String {
@@ -86,7 +65,7 @@ object HabitUtils {
         habit.alarmHour?.let { hour ->
             habit.alarmMinute?.let { minute ->
                 val now = LocalDateTime.now()
-                var alarmTime = LocalDateTime.of(now.year, now.month, now.dayOfMonth, hour, minute)
+                var alarmTime = LocalDateTime.of(now.year, now.monthValue, now.dayOfMonth, hour, minute)
                 if (alarmTime.isBefore(now) || alarmTime.isEqual(now)) {
                     alarmTime = alarmTime.plusDays(1)
                 }

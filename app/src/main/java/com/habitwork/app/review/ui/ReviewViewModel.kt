@@ -23,7 +23,6 @@ data class ReviewState(
     val review: DayReviewEntity? = null,
     val items: List<ReviewItemEntity> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null,
     val isCompleted: Boolean = false
 )
 

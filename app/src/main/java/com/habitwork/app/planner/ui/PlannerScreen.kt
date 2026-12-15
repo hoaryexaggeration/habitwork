@@ -19,7 +19,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -223,9 +223,9 @@ fun TaskCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDone) Color(0xFF00D4AA).copy(alpha = 0.1f)
-            else if (isSkipped) Color(0xFFA0A8B8).copy(alpha = 0.1f)
-            else Color(0xFF1E242D)
+            containerColor = if (isDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)
+            else if (isSkipped) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
+            else MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Row(
@@ -239,14 +239,14 @@ fun TaskCard(
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(
-                        if (isDone) Color(0xFF00D4AA)
-                        else if (isSkipped) Color(0xFFA0A8B8)
+                        if (isDone) MaterialTheme.colorScheme.secondary
+                        else if (isSkipped) MaterialTheme.colorScheme.onSurfaceVariant
                         else Color.Transparent
                     )
                     .border(
                         width = 2.dp,
-                        color = if (isDone) Color(0xFF00D4AA)
-                        else if (isSkipped) Color(0xFFA0A8B8)
+                        color = if (isDone) MaterialTheme.colorScheme.secondary
+                        else if (isSkipped) MaterialTheme.colorScheme.onSurfaceVariant
                         else MaterialTheme.colorScheme.outline,
                         shape = CircleShape
                     ),
@@ -296,7 +296,7 @@ fun TaskCard(
                 val minute = task.minute
                 if (hour != null && minute != null) {
                     Text(
-                        text = DateUtils.formatDisplayTime(hour, minute),
+                        text = DateUtils.formatTime(hour, minute),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -306,9 +306,9 @@ fun TaskCard(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = onToggle) {
                     Icon(
-                        imageVector = if (isDone) Icons.Default.Undo else Icons.Default.Check,
+                        imageVector = if (isDone) Icons.AutoMirrored.Filled.Undo else Icons.Default.Check,
                         contentDescription = if (isDone) "Mark pending" else "Mark done",
-                        tint = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF00D4AA)
+                        tint = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary
                     )
                 }
 
@@ -400,7 +400,7 @@ fun AddTaskDialog(
                     ) {
                         Text(
                             if (hour != null) {
-                                DateUtils.formatDisplayTime(hour ?: 0, minute ?: 0)
+                                DateUtils.formatTime(hour ?: 0, minute ?: 0)
                             } else {
                                 "Set time (optional)"
                             }

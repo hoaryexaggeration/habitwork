@@ -1,5 +1,6 @@
 package com.habitwork.app.streaks.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -7,22 +8,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.HabitWorkApp
+import com.habitwork.app.alarm.AlarmManagerHelper
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.data.db.HabitRecurrenceEntity
 import com.habitwork.app.data.db.HabitState
 import com.habitwork.app.data.repository.HabitRepository
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 data class StreaksState(
     val habits: List<HabitWithStreak> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null
+    val isLoading: Boolean = false
 )
 
 data class HabitWithStreak(
@@ -33,7 +33,10 @@ data class HabitWithStreak(
     val formattedLongestStreak: String
 )
 
-class StreaksViewModel(private val repository: HabitRepository) : ViewModel() {
+class StreaksViewModel(
+    private val repository: HabitRepository,
+    private val appContext: Context
+) : ViewModel() {
 
     private val _state = MutableStateFlow(StreaksState(isLoading = true))
     val state = _state
@@ -46,7 +49,7 @@ class StreaksViewModel(private val repository: HabitRepository) : ViewModel() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
             repository.allHabits
-                .combine(repository.allRecurrences) { habits, _ ->
+                .map { habits ->
                     habits.map { habit ->
                         HabitWithStreak(
                             habit = habit,
@@ -76,22 +79,15 @@ class StreaksViewModel(private val repository: HabitRepository) : ViewModel() {
                 alarmMinute = alarmMinute,
                 createdAt = LocalDateTime.now()
             )
-            val id = repository.insertHabit(habit)
-
-            if (alarmHour != null && alarmMinute != null) {
-                val recurrence = HabitRecurrenceEntity(
-                    habitId = id,
-                    hourOfDay = alarmHour,
-                    minute = alarmMinute
-                )
-                repository.insertRecurrence(recurrence)
-            }
+            repository.insertHabit(habit)
+            rescheduleAlarm(habit)
         }
     }
 
     fun deleteHabit(habitId: Long) {
         viewModelScope.launch {
             repository.deleteHabit(habitId)
+            AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
         }
     }
 
@@ -99,6 +95,7 @@ class StreaksViewModel(private val repository: HabitRepository) : ViewModel() {
         viewModelScope.launch {
             val updated = HabitUtils.relapse(habit)
             repository.updateHabit(updated)
+            rescheduleAlarm(updated)
         }
     }
 
@@ -106,12 +103,22 @@ class StreaksViewModel(private val repository: HabitRepository) : ViewModel() {
         viewModelScope.launch {
             val updated = HabitUtils.startNewStreak(habit)
             repository.updateHabit(updated)
+            rescheduleAlarm(updated)
         }
     }
 
     fun updateHabit(habit: HabitEntity) {
         viewModelScope.launch {
             repository.updateHabit(habit)
+            rescheduleAlarm(habit)
+        }
+    }
+
+    private fun rescheduleAlarm(habit: HabitEntity) {
+        if (HabitUtils.shouldTriggerAlarm(habit)) {
+            AlarmManagerHelper.scheduleHabitAlarms(appContext, listOf(habit))
+        } else {
+            AlarmManagerHelper.cancelHabitAlarm(appContext, habit.id)
         }
     }
 
@@ -119,7 +126,7 @@ class StreaksViewModel(private val repository: HabitRepository) : ViewModel() {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as HabitWorkApp
-                StreaksViewModel(HabitRepository(app.getDatabase()))
+                StreaksViewModel(HabitRepository(app.getDatabase()), app.applicationContext)
             }
         }
     }

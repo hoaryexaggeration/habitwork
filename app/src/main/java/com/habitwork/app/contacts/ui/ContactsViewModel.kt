@@ -15,8 +15,7 @@ import kotlinx.coroutines.launch
 
 data class ContactsState(
     val contacts: List<AccountabilityContactEntity> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null
+    val isLoading: Boolean = false
 )
 
 class ContactsViewModel(private val repository: ContactRepository) : ViewModel() {

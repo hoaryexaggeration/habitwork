@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,16 +25,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.habitwork.app.HabitWorkApp
 import com.habitwork.app.alarm.AlarmManagerHelper
 import com.habitwork.app.alarm.AlarmRingService
-import com.habitwork.app.data.db.AppDatabase
 import com.habitwork.app.data.repository.HabitRepository
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +42,10 @@ import kotlinx.coroutines.launch
 class AlarmActivity : ComponentActivity() {
 
     private val viewModel: AlarmViewModel by lazy {
-        AlarmViewModel(this)
+        AlarmViewModel(
+            applicationContext,
+            HabitRepository((application as HabitWorkApp).getDatabase())
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,7 +94,7 @@ fun AlarmScreen(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF14181F))
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),
@@ -101,14 +104,14 @@ fun AlarmScreen(
                 Text(
                     text = "⏰ Habit Alarm",
                     fontSize = 20.sp,
-                    color = Color(0xFF7C5CFF),
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
                     text = habitName,
                     fontSize = 32.sp,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
@@ -116,7 +119,7 @@ fun AlarmScreen(
                 Text(
                     text = "Time to check in on your habit!",
                     fontSize = 16.sp,
-                    color = Color(0xFFA0A8B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
 
@@ -131,7 +134,7 @@ fun AlarmScreen(
                                 onDismiss()
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFFF6B6B)
+                                containerColor = MaterialTheme.colorScheme.error
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -141,7 +144,7 @@ fun AlarmScreen(
                         Button(
                             onClick = { showSnoozeOptions = true },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF7C5CFF)
+                                containerColor = MaterialTheme.colorScheme.primary
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -154,7 +157,7 @@ fun AlarmScreen(
                                 onDismiss()
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF2D3440)
+                                containerColor = MaterialTheme.colorScheme.outline
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -166,7 +169,7 @@ fun AlarmScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Snooze for:", fontSize = 16.sp, color = Color(0xFFA0A8B8))
+                        Text("Snooze for:", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SnoozeOptionButton("5 minutes") {
                             viewModel.handleSnooze(habitId, habitName, 5)
                             onDismiss()
@@ -186,7 +189,7 @@ fun AlarmScreen(
                         Button(
                             onClick = { showSnoozeOptions = false },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF2D3440)
+                                containerColor = MaterialTheme.colorScheme.outline
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -206,39 +209,42 @@ fun SnoozeOptionButton(label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF1E242D)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
     ) {
-        Text(label, fontSize = 16.sp, color = Color.White)
+        Text(label, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
-class AlarmViewModel(private val context: Context) : ViewModel() {
-    private val repository = HabitRepository(AppDatabase.getInstance(context))
+class AlarmViewModel(
+    context: Context,
+    private val repository: HabitRepository
+) : ViewModel() {
+    private val appContext = context.applicationContext
 
     fun handleRelapse(habitId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             val habit = repository.getHabit(habitId) ?: return@launch
             val updated = HabitUtils.relapse(habit)
             repository.updateHabit(updated)
-            AlarmManagerHelper.cancelHabitAlarm(context, habitId)
-            AlarmManagerHelper.scheduleHabitAlarms(context, listOf(updated))
+            AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
+            AlarmManagerHelper.cancelSnooze(appContext, habitId)
         }
     }
 
     fun handleDismiss(habitId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
-            AlarmManagerHelper.cancelHabitAlarm(context, habitId)
+            AlarmManagerHelper.cancelSnooze(appContext, habitId)
             val habit = repository.getHabit(habitId) ?: return@launch
-            AlarmManagerHelper.scheduleHabitAlarms(context, listOf(habit))
+            AlarmManagerHelper.scheduleHabitAlarms(appContext, listOf(habit))
         }
     }
 
     fun handleSnooze(habitId: Long, habitName: String, minutes: Int) {
-        AlarmManagerHelper.cancelHabitAlarm(context, habitId)
-        AlarmManagerHelper.scheduleSnooze(context, habitId, habitName, minutes)
+        AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
+        AlarmManagerHelper.scheduleSnooze(appContext, habitId, habitName, minutes)
     }
 }

@@ -13,6 +13,8 @@ A habit tracking Android app rebuilt from the original HabitForge APK. Built wit
 
 ## Architecture
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for a full layer-by-layer overview.
+
 - **Language**: Kotlin
 - **UI**: Jetpack Compose with Material3
 - **Database**: Room (SQLite)
@@ -85,9 +87,6 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 - `RECEIVE_BOOT_COMPLETED` - To reschedule alarms after reboot
 - `WAKE_LOCK` / `VIBRATE` - For alarm service
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` - For alarm ring service
-- `READ_CONTACTS` - For picking allies from contacts
-- `SEND_SMS` - For sending accountability messages
-- `ACCESS_NETWORK_STATE` - For network checks
 
 ## Key Components
 

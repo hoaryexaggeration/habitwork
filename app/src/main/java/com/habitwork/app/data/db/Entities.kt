@@ -6,9 +6,9 @@ import java.time.LocalDateTime
 
 enum class HabitKind { ABSTINENCE, ROUTINE }
 
-enum class HabitState { ACTIVE, RELAPSED, COMPLETED }
+enum class HabitState { ACTIVE, RELAPSED }
 
-enum class TriggerType { HABIT, TASK, REVIEW, CONTACT, SNOOZE }
+enum class TriggerType { HABIT }
 
 enum class TaskStatus { PENDING, DONE, SKIPPED }
 

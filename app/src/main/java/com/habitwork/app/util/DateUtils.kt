@@ -1,17 +1,15 @@
 package com.habitwork.app.util
 
+import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.time.ZoneOffset
 
 object DateUtils {
     val DAY_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm")
     private val DISPLAY_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEE, MMM d")
-    private val DISPLAY_TIME_FORMATTER = DateTimeFormatter.ofPattern("h:mm a")
 
     fun todayKey(): String = LocalDate.now().format(DAY_FORMATTER)
 
@@ -36,23 +34,20 @@ object DateUtils {
         }
     }
 
-    fun formatDisplayTime(hour: Int, minute: Int): String {
-        val time = LocalDateTime.of(2000, 1, 1, hour, minute)
-        return time.format(DISPLAY_TIME_FORMATTER)
-    }
+    fun epochMillisToDate(epochMillis: Long): LocalDate =
+        Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
 
     fun daysBetween(start: LocalDate, end: LocalDate): Long = ChronoUnit.DAYS.between(start, end)
 
     fun daysSince(epochMillis: Long): Long {
-        val start = LocalDateTime.ofEpochSecond(epochMillis / 1000, 0, ZoneOffset.UTC).toLocalDate()
-        val now = LocalDate.now()
-        return ChronoUnit.DAYS.between(start, now)
+        return ChronoUnit.DAYS.between(epochMillisToDate(epochMillis), LocalDate.now())
     }
 
     fun streakDays(startEpochMillis: Long, currentMillis: Long): Long {
-        val start = LocalDateTime.ofEpochSecond(startEpochMillis / 1000, 0, ZoneOffset.UTC).toLocalDate()
-        val current = LocalDateTime.ofEpochSecond(currentMillis / 1000, 0, ZoneOffset.UTC).toLocalDate()
-        return ChronoUnit.DAYS.between(start, current) + 1
+        return ChronoUnit.DAYS.between(
+            epochMillisToDate(startEpochMillis),
+            epochMillisToDate(currentMillis)
+        ) + 1
     }
 
     fun isToday(dayKey: String): Boolean = dayKey == todayKey()
