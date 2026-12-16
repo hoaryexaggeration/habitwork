@@ -1,0 +1,17 @@
+package com.habitwork.app.domain.repository
+
+import com.habitwork.app.data.db.DayReviewEntity
+import com.habitwork.app.data.db.ReviewItemEntity
+import kotlinx.coroutines.flow.Flow
+
+interface ReviewRepository {
+    fun observeReviewForDay(dayKey: String): Flow<DayReviewEntity?>
+    fun observeItemsForDay(dayKey: String): Flow<List<ReviewItemEntity>>
+    suspend fun getReviewForDay(dayKey: String): DayReviewEntity?
+    suspend fun getItemsForDay(dayKey: String): List<ReviewItemEntity>
+    suspend fun upsertReview(review: DayReviewEntity)
+    suspend fun insertItem(item: ReviewItemEntity): Long
+    suspend fun updateItem(item: ReviewItemEntity)
+    suspend fun deleteItem(id: Long)
+    suspend fun initializeDefaultItems(dayKey: String)
+}

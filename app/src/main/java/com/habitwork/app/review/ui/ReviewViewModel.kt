@@ -7,17 +7,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.HabitWorkApp
+import com.habitwork.app.core.time.AppClock
 import com.habitwork.app.data.db.DayReviewEntity
 import com.habitwork.app.data.db.ReviewItemEntity
 import com.habitwork.app.data.db.ReviewItemStatus
-import com.habitwork.app.data.repository.ReviewRepository
+import com.habitwork.app.domain.repository.ReviewRepository
 import com.habitwork.app.util.DateUtils
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 
 data class ReviewState(
     val review: DayReviewEntity? = null,
@@ -103,7 +103,7 @@ class ReviewViewModel(private val repository: ReviewRepository) : ViewModel() {
     fun completeReview() {
         viewModelScope.launch {
             val review = _state.value.review ?: DayReviewEntity(dayKey = currentDayKey)
-            repository.upsertReview(review.copy(completedAt = LocalDateTime.now()))
+            repository.upsertReview(review.copy(completedAt = AppClock.provider.nowLocalDateTime()))
         }
     }
 
@@ -117,7 +117,7 @@ class ReviewViewModel(private val repository: ReviewRepository) : ViewModel() {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as HabitWorkApp
-                ReviewViewModel(ReviewRepository(app.getDatabase()))
+                ReviewViewModel(app.container.reviewRepository)
             }
         }
     }

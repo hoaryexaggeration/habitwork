@@ -36,7 +36,7 @@ import com.habitwork.app.HabitWorkApp
 import com.habitwork.app.alarm.AlarmManagerHelper
 import com.habitwork.app.alarm.AlarmRingService
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.data.repository.HabitRepository
+import com.habitwork.app.domain.repository.HabitRepository
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,7 +46,7 @@ class AlarmActivity : ComponentActivity() {
     private val viewModel: AlarmViewModel by lazy {
         AlarmViewModel(
             applicationContext,
-            HabitRepository((application as HabitWorkApp).getDatabase())
+            (application as HabitWorkApp).container.habitRepository
         )
     }
 

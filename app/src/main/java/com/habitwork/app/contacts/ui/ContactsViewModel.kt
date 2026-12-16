@@ -8,7 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.HabitWorkApp
 import com.habitwork.app.data.db.AccountabilityContactEntity
-import com.habitwork.app.data.repository.ContactRepository
+import com.habitwork.app.domain.repository.ContactRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,7 +73,7 @@ class ContactsViewModel(private val repository: ContactRepository) : ViewModel()
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as HabitWorkApp
-                ContactsViewModel(ContactRepository(app.getDatabase()))
+                ContactsViewModel(app.container.contactRepository)
             }
         }
     }

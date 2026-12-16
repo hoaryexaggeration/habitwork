@@ -15,7 +15,9 @@ class HabitWorkApp : Application() {
             private set
     }
 
-    private val db: AppDatabase by lazy { AppDatabase.getInstance(this) }
+    val container: AppContainer by lazy {
+        AppContainer(this, AppDatabase.getInstance(this))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -23,7 +25,7 @@ class HabitWorkApp : Application() {
         scheduleDailyWork()
     }
 
-    fun getDatabase(): AppDatabase = db
+    fun getDatabase(): AppDatabase = container.database
 
     private fun scheduleDailyWork() {
         val workRequest = PeriodicWorkRequest.Builder(

@@ -1,5 +1,7 @@
 package com.habitwork.app.util
 
+import com.habitwork.app.core.time.AppClock
+import com.habitwork.app.core.time.TimeProvider
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -7,13 +9,14 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 object DateUtils {
-    val DAY_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val DAY_FORMATTER: DateTimeFormatter = TimeProvider.DAY_FORMATTER
     private val TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm")
     private val DISPLAY_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEE, MMM d")
 
-    fun todayKey(): String = LocalDate.now().format(DAY_FORMATTER)
+    fun todayKey(time: TimeProvider = AppClock.provider): String = time.todayKey()
 
-    fun tomorrowKey(): String = LocalDate.now().plusDays(1).format(DAY_FORMATTER)
+    fun tomorrowKey(time: TimeProvider = AppClock.provider): String =
+        time.today().plusDays(1).format(DAY_FORMATTER)
 
     fun parseDayKey(dayKey: String): LocalDate = LocalDate.parse(dayKey, DAY_FORMATTER)
 
@@ -34,25 +37,32 @@ object DateUtils {
         }
     }
 
-    fun epochMillisToDate(epochMillis: Long): LocalDate =
-        Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    fun epochMillisToDate(epochMillis: Long, zone: ZoneId = AppClock.provider.zoneId()): LocalDate =
+        Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
 
     fun daysBetween(start: LocalDate, end: LocalDate): Long = ChronoUnit.DAYS.between(start, end)
 
-    fun daysSince(epochMillis: Long): Long {
-        return ChronoUnit.DAYS.between(epochMillisToDate(epochMillis), LocalDate.now())
+    fun daysSince(epochMillis: Long, time: TimeProvider = AppClock.provider): Long {
+        return ChronoUnit.DAYS.between(epochMillisToDate(epochMillis, time.zoneId()), time.today())
     }
 
-    fun streakDays(startEpochMillis: Long, currentMillis: Long): Long {
+    fun streakDays(
+        startEpochMillis: Long,
+        currentMillis: Long,
+        time: TimeProvider = AppClock.provider
+    ): Long {
         return ChronoUnit.DAYS.between(
-            epochMillisToDate(startEpochMillis),
-            epochMillisToDate(currentMillis)
+            epochMillisToDate(startEpochMillis, time.zoneId()),
+            epochMillisToDate(currentMillis, time.zoneId())
         ) + 1
     }
 
-    fun isToday(dayKey: String): Boolean = dayKey == todayKey()
+    fun isToday(dayKey: String, time: TimeProvider = AppClock.provider): Boolean =
+        dayKey == time.todayKey()
 
-    fun isPast(dayKey: String): Boolean = parseDayKey(dayKey).isBefore(LocalDate.now())
+    fun isPast(dayKey: String, time: TimeProvider = AppClock.provider): Boolean =
+        parseDayKey(dayKey).isBefore(time.today())
 
-    fun isFuture(dayKey: String): Boolean = parseDayKey(dayKey).isAfter(LocalDate.now())
+    fun isFuture(dayKey: String, time: TimeProvider = AppClock.provider): Boolean =
+        parseDayKey(dayKey).isAfter(time.today())
 }

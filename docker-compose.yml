@@ -3,9 +3,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: builder
+      target: builder-env
+    working_dir: /app
     volumes:
       - ./app:/app/app
+      - ./build.gradle.kts:/app/build.gradle.kts:ro
+      - ./settings.gradle.kts:/app/settings.gradle.kts:ro
+      - ./gradle.properties:/app/gradle.properties:ro
+      - ./.gradle:/app/.gradle
       - habitwork-gradle:/root/.gradle
     command: gradle :app:assembleDebug --no-daemon
 
