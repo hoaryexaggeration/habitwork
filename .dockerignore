@@ -5,3 +5,6 @@ app/build
 .idea
 *.iml
 local.properties
+dist
+.build-state
+auditreport

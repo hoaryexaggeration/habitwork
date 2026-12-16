@@ -12,10 +12,13 @@ RUN apt-get update && apt-get install -y wget unzip && \
     unzip -q /tmp/cmdline-tools.zip -d ${ANDROID_SDK_ROOT}/cmdline-tools && \
     mv ${ANDROID_SDK_ROOT}/cmdline-tools/cmdline-tools ${ANDROID_SDK_ROOT}/cmdline-tools/latest && \
     yes | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --licenses && \
-    ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" && \
+    ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;33.0.1" "platform-tools" && \
     rm -rf /tmp/cmdline-tools.zip /var/lib/apt/lists/*
 
-FROM base AS builder
+# Lightweight environment stage for local builds.
+# Source code and Gradle files are mounted from the host, and the dependency
+# cache lives in the habitwork-gradle volume, so image rebuilds are rare.
+FROM base AS builder-env
 
 # Install Gradle
 ENV GRADLE_VERSION=8.7
@@ -28,6 +31,9 @@ RUN wget -q https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-b
     rm /tmp/gradle.zip
 
 WORKDIR /app
+
+# Full image that bakes the APK. Used by the runtime stage.
+FROM builder-env AS builder
 
 # Copy gradle files
 COPY build.gradle.kts settings.gradle.kts gradle.properties ./

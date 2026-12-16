@@ -7,15 +7,15 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.HabitWorkApp
+import com.habitwork.app.core.time.AppClock
 import com.habitwork.app.data.db.TaskEntity
 import com.habitwork.app.data.db.TaskStatus
-import com.habitwork.app.data.repository.TaskRepository
+import com.habitwork.app.domain.repository.TaskRepository
 import com.habitwork.app.util.DateUtils
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 
 data class PlannerState(
     val tasks: List<TaskEntity> = emptyList(),
@@ -58,7 +58,7 @@ class PlannerViewModel(private val repository: TaskRepository) : ViewModel() {
                 hour = hour,
                 minute = minute,
                 status = TaskStatus.PENDING,
-                createdAt = LocalDateTime.now()
+                createdAt = AppClock.provider.nowLocalDateTime()
             )
             repository.insertTask(task)
         }
@@ -97,7 +97,7 @@ class PlannerViewModel(private val repository: TaskRepository) : ViewModel() {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as HabitWorkApp
-                PlannerViewModel(TaskRepository(app.getDatabase()))
+                PlannerViewModel(app.container.taskRepository)
             }
         }
     }

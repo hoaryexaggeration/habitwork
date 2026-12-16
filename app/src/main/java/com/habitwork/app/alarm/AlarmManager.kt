@@ -5,9 +5,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.habitwork.app.core.time.AppClock
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.util.HabitUtils
-import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 object AlarmManagerHelper {
@@ -27,7 +27,7 @@ object AlarmManagerHelper {
     private fun scheduleSingleAlarm(context: Context, alarmManager: AlarmManager, habit: HabitEntity) {
         if (habit.id <= 0) return
         val alarmTime = HabitUtils.getNextAlarmTime(habit) ?: return
-        val triggerAtMillis = alarmTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val triggerAtMillis = alarmTime.atZone(AppClock.provider.zoneId()).toInstant().toEpochMilli()
         val pendingIntent = mainPendingIntent(context, habit.id, habit.name)
 
         setExactAlarm(alarmManager, triggerAtMillis, pendingIntent)
@@ -42,7 +42,7 @@ object AlarmManagerHelper {
     fun scheduleSnooze(context: Context, habitId: Long, habitName: String, minutes: Int) {
         if (habitId <= 0) return
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerAtMillis = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(minutes.toLong())
+        val triggerAtMillis = AppClock.provider.nowMillis() + TimeUnit.MINUTES.toMillis(minutes.toLong())
         val pendingIntent = snoozePendingIntent(context, habitId, habitName)
 
         setExactAlarm(alarmManager, triggerAtMillis, pendingIntent)

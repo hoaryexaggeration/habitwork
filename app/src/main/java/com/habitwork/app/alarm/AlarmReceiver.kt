@@ -3,8 +3,7 @@ package com.habitwork.app.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.habitwork.app.data.db.AppDatabase
-import com.habitwork.app.data.repository.HabitRepository
+import com.habitwork.app.HabitWorkApp
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,23 +26,22 @@ class AlarmReceiver : BroadcastReceiver() {
         val fallbackName = intent.getStringExtra("habit_name") ?: "Habit"
 
         val pendingResult = goAsync()
-        val appContext = context.applicationContext
+        val app = context.applicationContext as HabitWorkApp
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val repository = HabitRepository(AppDatabase.getInstance(appContext))
-                val habit = repository.getHabit(habitId)
+                val container = app.container
+                val habit = container.habitRepository.getHabit(habitId)
                 if (habit == null || !HabitUtils.shouldTriggerAlarm(habit)) {
-                    AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
-                    AlarmManagerHelper.cancelSnooze(appContext, habitId)
+                    container.alarmScheduler.cancel(habitId)
                     return@launch
                 }
 
                 if (action == ALARM_ACTION) {
                     // Schedule the next daily occurrence now so ignored alarms still repeat.
-                    AlarmManagerHelper.scheduleHabitAlarms(appContext, listOf(habit))
+                    container.alarmScheduler.schedule(habit)
                 }
 
-                showAlarm(appContext, habitId, habit.name.ifBlank { fallbackName })
+                showAlarm(app, habitId, habit.name.ifBlank { fallbackName })
             } finally {
                 pendingResult.finish()
             }

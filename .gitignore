@@ -15,3 +15,7 @@ captures/
 
 # Local audit reports and build logs
 auditreport/
+
+# Versioned phase APKs and local build state
+dist/
+.build-state/

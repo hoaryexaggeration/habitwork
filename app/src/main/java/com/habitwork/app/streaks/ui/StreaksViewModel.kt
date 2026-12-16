@@ -1,6 +1,5 @@
 package com.habitwork.app.streaks.ui
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -8,17 +7,20 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.HabitWorkApp
-import com.habitwork.app.alarm.AlarmManagerHelper
+import com.habitwork.app.core.time.TimeProvider
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.data.db.HabitState
-import com.habitwork.app.data.repository.HabitRepository
+import com.habitwork.app.domain.repository.HabitRepository
+import com.habitwork.app.domain.usecase.habit.AddHabitUseCase
+import com.habitwork.app.domain.usecase.habit.DeleteHabitUseCase
+import com.habitwork.app.domain.usecase.habit.RelapseHabitUseCase
+import com.habitwork.app.domain.usecase.habit.RestartHabitUseCase
+import com.habitwork.app.domain.usecase.habit.UpdateHabitUseCase
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 
 data class StreaksState(
     val habits: List<HabitWithStreak> = emptyList(),
@@ -35,7 +37,12 @@ data class HabitWithStreak(
 
 class StreaksViewModel(
     private val repository: HabitRepository,
-    private val appContext: Context
+    private val addHabitUseCase: AddHabitUseCase,
+    private val deleteHabitUseCase: DeleteHabitUseCase,
+    private val relapseHabitUseCase: RelapseHabitUseCase,
+    private val restartHabitUseCase: RestartHabitUseCase,
+    private val updateHabitUseCase: UpdateHabitUseCase,
+    private val timeProvider: TimeProvider
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(StreaksState(isLoading = true))
@@ -53,9 +60,9 @@ class StreaksViewModel(
                     habits.map { habit ->
                         HabitWithStreak(
                             habit = habit,
-                            currentStreakDays = HabitUtils.calculateCurrentStreak(habit),
+                            currentStreakDays = HabitUtils.calculateCurrentStreak(habit, timeProvider),
                             longestStreakDays = habit.longestStreakMillis / (1000 * 60 * 60 * 24),
-                            formattedStreak = HabitUtils.formatStreak(habit),
+                            formattedStreak = HabitUtils.formatStreak(habit, timeProvider),
                             formattedLongestStreak = HabitUtils.formatLongestStreak(habit)
                         )
                     }
@@ -68,60 +75,31 @@ class StreaksViewModel(
 
     fun addHabit(name: String, kind: HabitKind, alarmHour: Int?, alarmMinute: Int?) {
         viewModelScope.launch {
-            val now = System.currentTimeMillis()
-            val habit = HabitEntity(
-                name = name,
-                kind = kind,
-                state = HabitState.ACTIVE,
-                streakStartEpochMillis = now,
-                currentStreakMillis = now,
-                alarmHour = alarmHour,
-                alarmMinute = alarmMinute,
-                createdAt = LocalDateTime.now()
-            )
-            val habitId = repository.insertHabit(habit)
-            if (habitId > 0) {
-                rescheduleAlarm(habit.copy(id = habitId))
-            }
+            addHabitUseCase(name, kind, alarmHour, alarmMinute)
         }
     }
 
     fun deleteHabit(habitId: Long) {
         viewModelScope.launch {
-            repository.deleteHabit(habitId)
-            AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
-            AlarmManagerHelper.cancelSnooze(appContext, habitId)
+            deleteHabitUseCase(habitId)
         }
     }
 
     fun relapseHabit(habit: HabitEntity) {
         viewModelScope.launch {
-            val updated = HabitUtils.relapse(habit)
-            repository.updateHabit(updated)
-            rescheduleAlarm(updated)
+            relapseHabitUseCase(habit)
         }
     }
 
     fun restartStreak(habit: HabitEntity) {
         viewModelScope.launch {
-            val updated = HabitUtils.startNewStreak(habit)
-            repository.updateHabit(updated)
-            rescheduleAlarm(updated)
+            restartHabitUseCase(habit)
         }
     }
 
     fun updateHabit(habit: HabitEntity) {
         viewModelScope.launch {
-            repository.updateHabit(habit)
-            rescheduleAlarm(habit)
-        }
-    }
-
-    private fun rescheduleAlarm(habit: HabitEntity) {
-        if (HabitUtils.shouldTriggerAlarm(habit)) {
-            AlarmManagerHelper.scheduleHabitAlarms(appContext, listOf(habit))
-        } else {
-            AlarmManagerHelper.cancelHabitAlarm(appContext, habit.id)
+            updateHabitUseCase(habit)
         }
     }
 
@@ -129,7 +107,16 @@ class StreaksViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as HabitWorkApp
-                StreaksViewModel(HabitRepository(app.getDatabase()), app.applicationContext)
+                val container = app.container
+                StreaksViewModel(
+                    container.habitRepository,
+                    container.addHabitUseCase,
+                    container.deleteHabitUseCase,
+                    container.relapseHabitUseCase,
+                    container.restartHabitUseCase,
+                    container.updateHabitUseCase,
+                    container.timeProvider
+                )
             }
         }
     }

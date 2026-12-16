@@ -4,31 +4,30 @@ import com.habitwork.app.data.db.AppDatabase
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitRecurrenceEntity
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
-class HabitRepository(private val db: AppDatabase) {
+class HabitRepository(private val db: AppDatabase) : com.habitwork.app.domain.repository.HabitRepository {
 
-    val allHabits: Flow<List<HabitEntity>> = db.habitDao().observeAll()
+    override val allHabits: Flow<List<HabitEntity>> = db.habitDao().observeAll()
 
-    val allRecurrences: Flow<List<HabitRecurrenceEntity>> = db.habitDao().observeRecurrences()
+    override val allRecurrences: Flow<List<HabitRecurrenceEntity>> = db.habitDao().observeRecurrences()
 
-    suspend fun getHabit(id: Long): HabitEntity? = db.habitDao().byId(id)
+    override suspend fun getHabit(id: Long): HabitEntity? = db.habitDao().byId(id)
 
-    suspend fun insertHabit(habit: HabitEntity): Long = db.habitDao().insert(habit)
+    override suspend fun insertHabit(habit: HabitEntity): Long = db.habitDao().insert(habit)
 
-    suspend fun updateHabit(habit: HabitEntity) = db.habitDao().update(habit)
+    override suspend fun updateHabit(habit: HabitEntity) = db.habitDao().update(habit)
 
-    suspend fun deleteHabit(id: Long) {
+    override suspend fun deleteHabit(id: Long) {
         db.habitDao().deleteRecurrences(id)
         db.habitDao().delete(id)
     }
 
-    suspend fun insertRecurrence(recurrence: HabitRecurrenceEntity) = db.habitDao().insertRecurrence(recurrence)
+    override suspend fun insertRecurrence(recurrence: HabitRecurrenceEntity) = db.habitDao().insertRecurrence(recurrence)
 
-    suspend fun getRecurrencesForHabit(habitId: Long): List<HabitRecurrenceEntity> =
+    override suspend fun getRecurrencesForHabit(habitId: Long): List<HabitRecurrenceEntity> =
         db.habitDao().recurrencesFor(habitId)
 
-    suspend fun getAllHabitsSnapshot(): List<HabitEntity> = db.habitDao().allSnapshot()
+    override suspend fun getAllHabitsSnapshot(): List<HabitEntity> = db.habitDao().allSnapshot()
 
-    suspend fun getAllRecurrencesSnapshot(): List<HabitRecurrenceEntity> = db.habitDao().recurrencesSnapshot()
+    override suspend fun getAllRecurrencesSnapshot(): List<HabitRecurrenceEntity> = db.habitDao().recurrencesSnapshot()
 }

@@ -3,8 +3,7 @@ package com.habitwork.app.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.habitwork.app.data.db.AppDatabase
-import com.habitwork.app.data.repository.HabitRepository
+import com.habitwork.app.HabitWorkApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,12 +22,12 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     private fun rescheduleAlarms(context: Context) {
+        val app = context.applicationContext as HabitWorkApp
         CoroutineScope(Dispatchers.IO).launch {
-            val db = AppDatabase.getInstance(context)
-            val repository = HabitRepository(db)
-            val habits = repository.getAllHabitsSnapshot()
-            
-            AlarmManagerHelper.scheduleHabitAlarms(context, habits)
+            val container = app.container
+            val habits = container.habitRepository.getAllHabitsSnapshot()
+
+            habits.forEach { habit -> container.alarmScheduler.schedule(habit) }
         }
     }
 }

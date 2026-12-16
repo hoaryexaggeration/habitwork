@@ -2,6 +2,7 @@ package com.habitwork.app.data.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.habitwork.app.core.time.AppClock
 import java.time.LocalDateTime
 
 enum class HabitKind { ABSTINENCE, ROUTINE }
@@ -26,7 +27,7 @@ data class HabitEntity(
     val relapseCount: Int = 0,
     val alarmHour: Int? = null,
     val alarmMinute: Int? = null,
-    val createdAt: LocalDateTime = LocalDateTime.now(),
+    val createdAt: LocalDateTime = AppClock.provider.nowLocalDateTime(),
 )
 
 @Entity(tableName = "habit_recurrences")
@@ -48,7 +49,7 @@ data class TaskEntity(
     val hour: Int? = null,
     val minute: Int? = null,
     val status: TaskStatus = TaskStatus.PENDING,
-    val createdAt: LocalDateTime = LocalDateTime.now(),
+    val createdAt: LocalDateTime = AppClock.provider.nowLocalDateTime(),
 )
 
 @Entity(tableName = "day_reviews")
