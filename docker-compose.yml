@@ -11,6 +11,7 @@ services:
       - ./settings.gradle.kts:/app/settings.gradle.kts:ro
       - ./gradle.properties:/app/gradle.properties:ro
       - ./.gradle:/app/.gradle
+      - ./.android:/root/.android
       - habitwork-gradle:/root/.gradle
     command: gradle :app:assembleDebug --no-daemon
 

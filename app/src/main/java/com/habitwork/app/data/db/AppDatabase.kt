@@ -14,8 +14,13 @@ import androidx.room.TypeConverters
         DayReviewEntity::class,
         ReviewItemEntity::class,
         AccountabilityContactEntity::class,
+        HabitScheduleEntity::class,
+        HabitCompletionEntity::class,
+        HabitRelapseEntity::class,
+        StreakFreezeEntity::class,
+        HabitStreakSnapshotEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -24,20 +29,24 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun reviewDao(): ReviewDao
     abstract fun contactDao(): ContactDao
+    abstract fun habitHistoryDao(): HabitHistoryDao
 
     companion object {
         const val NAME = "habitwork.db"
-        
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
-        
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     NAME
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(*Migrations.ALL)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

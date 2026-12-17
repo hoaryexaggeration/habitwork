@@ -37,7 +37,7 @@ mkdir -p "$state_dir"
 # Hash only files that change the APK. Build outputs and local reports are excluded.
 source_fingerprint() {
     {
-        for file in build.gradle.kts settings.gradle.kts gradle.properties app/build.gradle.kts app/proguard-rules.pro; do
+        for file in build.gradle.kts settings.gradle.kts gradle.properties docker-compose.yml app/build.gradle.kts app/proguard-rules.pro; do
             if [ -f "$file" ]; then
                 sha256sum "$file"
             fi
@@ -91,6 +91,8 @@ else
 fi
 
 mkdir -p "$ROOT_DIR/.gradle"
+# Keep the debug signing key across builds, so new APKs install over old APKs.
+mkdir -p "$ROOT_DIR/.android"
 echo "Building HabitWork phase $phase_pad as $version (versionCode $version_code)..."
 docker compose run --rm habitwork-builder \
     gradle :app:assembleDebug --no-daemon --console=plain \

@@ -7,6 +7,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,8 +59,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.data.db.HabitKind
 import com.habitwork.app.data.db.HabitState
+import com.habitwork.app.domain.habit.CompletionDayStatus
+import com.habitwork.app.domain.habit.HabitSchedule
+import com.habitwork.app.domain.habit.HabitStatistics
+import com.habitwork.app.domain.habit.ScheduleKind
 import com.habitwork.app.ui.TimePickerDialog
 import com.habitwork.app.util.DateUtils
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +75,14 @@ fun StreaksScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
+    var historyHabitId by remember { mutableStateOf<Long?>(null) }
+    var scheduleHabitId by remember { mutableStateOf<Long?>(null) }
+    var statsHabitId by remember { mutableStateOf<Long?>(null) }
+    var relapseHabitId by remember { mutableStateOf<Long?>(null) }
+    val historyHabit = state.habits.firstOrNull { it.habit.id == historyHabitId }
+    val scheduleHabit = state.habits.firstOrNull { it.habit.id == scheduleHabitId }
+    val statsHabit = state.habits.firstOrNull { it.habit.id == statsHabitId }
+    val relapseHabit = state.habits.firstOrNull { it.habit.id == relapseHabitId }
     val context = LocalContext.current
     var showNotificationExplanation by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -112,7 +128,12 @@ fun StreaksScreen(
                     items(state.habits) { habitWithStreak ->
                         HabitCard(
                             habit = habitWithStreak,
-                            onRelapse = { viewModel.relapseHabit(habitWithStreak.habit) },
+                            onCheckIn = { date -> viewModel.completeHabitDay(habitWithStreak.habit.id, date) },
+                            onUndo = { date -> viewModel.undoHabitCompletion(habitWithStreak.habit.id, date) },
+                            onShowHistory = { historyHabitId = habitWithStreak.habit.id },
+                            onShowSchedule = { scheduleHabitId = habitWithStreak.habit.id },
+                            onShowStats = { statsHabitId = habitWithStreak.habit.id },
+                            onRelapse = { relapseHabitId = habitWithStreak.habit.id },
                             onRestart = { viewModel.restartStreak(habitWithStreak.habit) },
                             onDelete = { viewModel.deleteHabit(habitWithStreak.habit.id) }
                         )
@@ -151,6 +172,61 @@ fun StreaksScreen(
                 if (hasAlarm && needsPermission) {
                     showNotificationExplanation = true
                 }
+            }
+        )
+    }
+
+    if (historyHabit != null) {
+        HabitHistoryDialog(
+            habit = historyHabit,
+            onDismiss = { historyHabitId = null },
+            onCheckIn = { date -> viewModel.completeHabitDay(historyHabit.habit.id, date) },
+            onUndo = { date -> viewModel.undoHabitCompletion(historyHabit.habit.id, date) },
+            onFreeze = { date -> viewModel.freezeHabitDay(historyHabit.habit.id, date) },
+            onUnfreeze = { date -> viewModel.undoHabitFreeze(historyHabit.habit.id, date) }
+        )
+    }
+
+    if (scheduleHabit != null) {
+        ScheduleEditorDialog(
+            habit = scheduleHabit,
+            onDismiss = { scheduleHabitId = null },
+            onSave = { kind, intervalDays, weekdays ->
+                viewModel.updateHabitSchedule(scheduleHabit.habit.id, kind, intervalDays, weekdays)
+                scheduleHabitId = null
+            }
+        )
+    }
+
+    if (statsHabit != null) {
+        HabitStatsDialog(
+            habit = statsHabit,
+            onDismiss = { statsHabitId = null }
+        )
+    }
+
+    if (relapseHabit != null) {
+        AlertDialog(
+            onDismissRequest = { relapseHabitId = null },
+            title = { Text("Record a relapse?") },
+            text = {
+                Text(
+                    "This resets the clean time to zero, adds one relapse, and saves a relapse record. " +
+                        "You can start a new streak at any time."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.relapseHabit(relapseHabit.habit)
+                        relapseHabitId = null
+                    }
+                ) {
+                    Text("Record relapse")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { relapseHabitId = null }) { Text("Cancel") }
             }
         )
     }
@@ -237,6 +313,11 @@ fun EmptyStreaksState(onAddHabit: () -> Unit) {
 @Composable
 fun HabitCard(
     habit: HabitWithStreak,
+    onCheckIn: (LocalDate) -> Unit,
+    onUndo: (LocalDate) -> Unit,
+    onShowHistory: () -> Unit,
+    onShowSchedule: () -> Unit,
+    onShowStats: () -> Unit,
     onRelapse: () -> Unit,
     onRestart: () -> Unit,
     onDelete: () -> Unit
@@ -315,21 +396,56 @@ fun HabitCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (habitEntity.state == HabitState.RELAPSED) {
-                    Button(
-                        onClick = onRestart,
-                        colors = ButtonDefaults.buttonColors(containerColor = streakColor),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Restart Streak")
+                if (isAbstinence) {
+                    if (habitEntity.state == HabitState.RELAPSED) {
+                        Button(
+                            onClick = onRestart,
+                            colors = ButtonDefaults.buttonColors(containerColor = streakColor),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Restart Streak")
+                        }
+                    } else {
+                        Button(
+                            onClick = onRelapse,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Relapse")
+                        }
                     }
                 } else {
-                    Button(
-                        onClick = onRelapse,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Relapse")
+                    when {
+                        habit.completedToday -> {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Completed today",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = streakColor
+                                )
+                                TextButton(onClick = { onUndo(habit.today) }) {
+                                    Text("Undo")
+                                }
+                            }
+                        }
+                        habit.todayScheduled -> {
+                            Button(
+                                onClick = { onCheckIn(habit.today) },
+                                colors = ButtonDefaults.buttonColors(containerColor = streakColor),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Check in today")
+                            }
+                        }
+                        else -> {
+                            Text(
+                                text = "Not scheduled today",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
@@ -341,8 +457,314 @@ fun HabitCard(
                     )
                 }
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!isAbstinence) {
+                    TextButton(onClick = onShowHistory) {
+                        Text("History")
+                    }
+                    TextButton(onClick = onShowSchedule) {
+                        Text("Schedule")
+                    }
+                }
+                TextButton(onClick = onShowStats) {
+                    Text("Stats")
+                }
+            }
         }
     }
+}
+
+@Composable
+fun HabitHistoryDialog(
+    habit: HabitWithStreak,
+    onDismiss: () -> Unit,
+    onCheckIn: (LocalDate) -> Unit,
+    onUndo: (LocalDate) -> Unit,
+    onFreeze: (LocalDate) -> Unit,
+    onUnfreeze: (LocalDate) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${habit.habit.name} history") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Streak counts completed scheduled days. A freeze keeps the streak " +
+                        "but does not add a day or count as completed.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                habit.recentDays.reversed().forEach { record ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = dayLabel(record.date, habit.today),
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = completionStatusLabel(record.status),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        when (record.status) {
+                            CompletionDayStatus.COMPLETED -> {
+                                TextButton(onClick = { onUndo(record.date) }) {
+                                    Text("Undo")
+                                }
+                            }
+                            CompletionDayStatus.MISSED,
+                            CompletionDayStatus.DUE_TODAY -> {
+                                Row {
+                                    TextButton(onClick = { onCheckIn(record.date) }) {
+                                        Text("Check in")
+                                    }
+                                    TextButton(onClick = { onFreeze(record.date) }) {
+                                        Text("Freeze")
+                                    }
+                                }
+                            }
+                            CompletionDayStatus.FROZEN -> {
+                                TextButton(onClick = { onUnfreeze(record.date) }) {
+                                    Text("Unfreeze")
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
+
+private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
+    today -> "Today"
+    today.minusDays(1) -> "Yesterday"
+    else -> DateUtils.formatDayKey(date.toString())
+}
+
+private fun completionStatusLabel(status: CompletionDayStatus): String = when (status) {
+    CompletionDayStatus.COMPLETED -> "Completed"
+    CompletionDayStatus.FROZEN -> "Frozen"
+    CompletionDayStatus.MISSED -> "Missed"
+    CompletionDayStatus.DUE_TODAY -> "Due today"
+    CompletionDayStatus.SCHEDULED -> "Scheduled"
+    CompletionDayStatus.NOT_SCHEDULED -> "Not scheduled"
+}
+
+@Composable
+fun ScheduleEditorDialog(
+    habit: HabitWithStreak,
+    onDismiss: () -> Unit,
+    onSave: (ScheduleKind, Int, Set<DayOfWeek>) -> Unit
+) {
+    val initialRule = habit.currentSchedule?.rule
+    var kind by remember(habit.habit.id) {
+        mutableStateOf(initialRule?.kind ?: ScheduleKind.DAILY)
+    }
+    var intervalText by remember(habit.habit.id) {
+        mutableStateOf((initialRule?.intervalDays ?: 1).toString())
+    }
+    var weekdays by remember(habit.habit.id) {
+        mutableStateOf(
+            initialRule?.weekdays?.takeIf { it.isNotEmpty() }
+                ?: setOf(
+                    DayOfWeek.MONDAY,
+                    DayOfWeek.TUESDAY,
+                    DayOfWeek.WEDNESDAY,
+                    DayOfWeek.THURSDAY,
+                    DayOfWeek.FRIDAY
+                )
+        )
+    }
+    val intervalDays = intervalText.toIntOrNull()
+    val valid = when (kind) {
+        ScheduleKind.DAILY -> true
+        ScheduleKind.WEEKDAYS -> weekdays.isNotEmpty()
+        ScheduleKind.EVERY_N_DAYS -> intervalDays != null && intervalDays >= 1
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Schedule for ${habit.habit.name}") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HabitKindChip("Daily", kind == ScheduleKind.DAILY) {
+                        kind = ScheduleKind.DAILY
+                    }
+                    HabitKindChip("Weekdays", kind == ScheduleKind.WEEKDAYS) {
+                        kind = ScheduleKind.WEEKDAYS
+                    }
+                }
+                HabitKindChip("Every N days", kind == ScheduleKind.EVERY_N_DAYS) {
+                    kind = ScheduleKind.EVERY_N_DAYS
+                }
+
+                if (kind == ScheduleKind.WEEKDAYS) {
+                    Text("Active weekdays", fontSize = 14.sp)
+                    weekdayRow(
+                        days = listOf(
+                            DayOfWeek.MONDAY to "Mon",
+                            DayOfWeek.TUESDAY to "Tue",
+                            DayOfWeek.WEDNESDAY to "Wed",
+                            DayOfWeek.THURSDAY to "Thu"
+                        ),
+                        selected = weekdays,
+                        onToggle = { day ->
+                            weekdays = if (day in weekdays) weekdays - day else weekdays + day
+                        }
+                    )
+                    weekdayRow(
+                        days = listOf(
+                            DayOfWeek.FRIDAY to "Fri",
+                            DayOfWeek.SATURDAY to "Sat",
+                            DayOfWeek.SUNDAY to "Sun"
+                        ),
+                        selected = weekdays,
+                        onToggle = { day ->
+                            weekdays = if (day in weekdays) weekdays - day else weekdays + day
+                        }
+                    )
+                }
+
+                if (kind == ScheduleKind.EVERY_N_DAYS) {
+                    TextField(
+                        value = intervalText,
+                        onValueChange = { value ->
+                            intervalText = value.filter { it.isDigit() }.take(3)
+                        },
+                        label = { Text("Every how many days?") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Text(
+                    text = "Changes start today. Past dates keep the old schedule.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(kind, intervalDays ?: 1, weekdays)
+                },
+                enabled = valid
+            ) {
+                Text("Save schedule")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun weekdayRow(
+    days: List<Pair<DayOfWeek, String>>,
+    selected: Set<DayOfWeek>,
+    onToggle: (DayOfWeek) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        days.forEach { (day, label) ->
+            FilterChip(
+                selected = day in selected,
+                onClick = { onToggle(day) },
+                label = { Text(label, fontSize = 12.sp) }
+            )
+        }
+    }
+}
+
+@Composable
+fun HabitStatsDialog(
+    habit: HabitWithStreak,
+    onDismiss: () -> Unit
+) {
+    val stats: HabitStatistics? = habit.statistics
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${habit.habit.name} statistics") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (stats == null) {
+                    Text("No statistics yet.")
+                } else {
+                    val isRoutine = habit.habit.kind == HabitKind.ROUTINE
+                    Text("Current streak: ${stats.currentStreakDays} days")
+                    Text("Longest streak: ${stats.longestStreakDays} days")
+                    if (isRoutine) {
+                        Text("Completion rate: ${stats.completionRatePercent}%")
+                        Text("Completed: ${stats.completedDays} of ${stats.scheduledDays} scheduled days")
+                        Text("Missed: ${stats.missedDays}")
+                        Text("Frozen: ${stats.frozenDays}")
+                        Text(
+                            "A freeze protects the streak but does not count as completed or raise the rate.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    val next = stats.nextMilestoneDays
+                    Text(
+                        text = if (next != null) "Next milestone: $next days"
+                        else "All milestones reached",
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("Milestones", fontWeight = FontWeight.Medium)
+                    stats.milestones.forEach { milestone ->
+                        Text(
+                            text = (if (milestone.achieved) "Reached: " else "Not yet: ") +
+                                "${milestone.days} days"
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
 }
 
 @Composable

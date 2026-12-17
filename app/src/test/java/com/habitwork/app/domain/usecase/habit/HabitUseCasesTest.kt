@@ -6,11 +6,14 @@ import com.habitwork.app.data.db.HabitKind
 import com.habitwork.app.data.db.HabitRecurrenceEntity
 import com.habitwork.app.data.db.HabitState
 import com.habitwork.app.domain.alarm.HabitAlarmScheduler
+import com.habitwork.app.domain.habit.FakeHabitHistoryRepository
+import com.habitwork.app.domain.habit.ScheduleKind
 import com.habitwork.app.domain.repository.HabitRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,8 +99,9 @@ class HabitUseCasesTest {
     @Test
     fun addHabitUsesClockPersistsAndSchedulesCopyWithParsedId() = runTest {
         val repository = FakeHabitRepository().apply { nextId = 7L }
+        val historyRepository = FakeHabitHistoryRepository()
         val scheduler = FakeAlarmScheduler()
-        val useCase = AddHabitUseCase(repository, scheduler, time)
+        val useCase = AddHabitUseCase(repository, historyRepository, scheduler, time)
 
         val id = useCase("Read daily", HabitKind.ROUTINE, 8, 30)
 
@@ -117,18 +121,29 @@ class HabitUseCasesTest {
         assertEquals(7L, scheduled.id)
         assertEquals(saved, scheduled)
         assertTrue(scheduler.cancelled.isEmpty())
+
+        val schedule = historyRepository.getSchedulesForHabit(7L).single()
+        assertEquals(ScheduleKind.DAILY, schedule.kind)
+        assertEquals(1, schedule.intervalDays)
+        assertEquals("", schedule.weekdays)
+        assertEquals("UTC", schedule.timezoneId)
+        assertEquals(java.time.LocalDate.of(2026, 5, 10), schedule.effectiveFrom)
+        assertNull(schedule.effectiveUntil)
+        assertEquals(nowMillis, schedule.createdAtEpochMillis)
     }
 
     @Test
     fun addHabitDoesNotScheduleWhenInsertFailsWithZeroId() = runTest {
         val repository = FakeHabitRepository().apply { insertResult = 0L }
+        val historyRepository = FakeHabitHistoryRepository()
         val scheduler = FakeAlarmScheduler()
-        val useCase = AddHabitUseCase(repository, scheduler, time)
+        val useCase = AddHabitUseCase(repository, historyRepository, scheduler, time)
 
         val id = useCase("No sugar", HabitKind.ABSTINENCE, 8, 30)
 
         assertEquals(0L, id)
         assertTrue(repository.habits.isEmpty())
+        assertTrue(historyRepository.getSchedulesForHabit(0L).isEmpty())
         assertTrue(scheduler.scheduled.isEmpty())
         assertTrue(scheduler.cancelled.isEmpty())
     }
@@ -150,8 +165,9 @@ class HabitUseCasesTest {
     fun relapseHabitSetsRelapsedUpdatesLongestAndSchedules() = runTest {
         val original = habit(id = 5L, state = HabitState.ACTIVE)
         val repository = FakeHabitRepository().apply { habits[5L] = original }
+        val history = FakeHabitHistoryRepository()
         val scheduler = FakeAlarmScheduler()
-        val useCase = RelapseHabitUseCase(repository, scheduler, time)
+        val useCase = RelapseHabitUseCase(repository, history, scheduler, time)
 
         val updated = useCase(original)
 
@@ -162,14 +178,42 @@ class HabitUseCasesTest {
         assertEquals(updated, repository.habits[5L])
         assertEquals(listOf(updated), scheduler.scheduled)
         assertTrue(scheduler.cancelled.isEmpty())
+
+        val relapse = history.getRelapsesForHabit(5L).single()
+        assertEquals(nowMillis, relapse.occurredAtEpochMillis)
+        assertEquals(java.time.LocalDate.of(2026, 5, 10), relapse.localDate)
+        assertEquals("UTC", relapse.timezoneId)
+        assertNull(relapse.recoveredAtEpochMillis)
+    }
+
+    @Test
+    fun relapseRejectsRoutineHabitAndWritesNoHistory() = runTest {
+        val routine = habit(id = 5L, kind = HabitKind.ROUTINE, state = HabitState.ACTIVE)
+        val repository = FakeHabitRepository().apply { habits[5L] = routine }
+        val history = FakeHabitHistoryRepository()
+        val scheduler = FakeAlarmScheduler()
+        val useCase = RelapseHabitUseCase(repository, history, scheduler, time)
+
+        var rejected = false
+        try {
+            useCase(routine)
+        } catch (e: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+
+        assertEquals(routine, repository.habits[5L])
+        assertTrue(history.getRelapsesForHabit(5L).isEmpty())
+        assertTrue(scheduler.scheduled.isEmpty())
     }
 
     @Test
     fun restartHabitSetsActiveWithClockStartAndSchedules() = runTest {
         val relapsed = habit(id = 5L, state = HabitState.RELAPSED, startMillis = 0L, relapseCount = 2)
         val repository = FakeHabitRepository().apply { habits[5L] = relapsed }
+        val history = FakeHabitHistoryRepository()
         val scheduler = FakeAlarmScheduler()
-        val useCase = RestartHabitUseCase(repository, scheduler, time)
+        val useCase = RestartHabitUseCase(repository, history, scheduler, time)
 
         val updated = useCase(relapsed)
 
@@ -180,6 +224,58 @@ class HabitUseCasesTest {
         assertEquals(updated, repository.habits[5L])
         assertEquals(listOf(updated), scheduler.scheduled)
         assertTrue(scheduler.cancelled.isEmpty())
+    }
+
+    @Test
+    fun restartHabitMarksLatestOpenRelapseRecovered() = runTest {
+        val relapsed = habit(id = 5L, state = HabitState.RELAPSED, startMillis = 0L, relapseCount = 1)
+        val repository = FakeHabitRepository().apply { habits[5L] = relapsed }
+        val history = FakeHabitHistoryRepository()
+        val openId = history.insertRelapse(
+            com.habitwork.app.data.db.HabitRelapseEntity(
+                habitId = 5L,
+                occurredAtEpochMillis = nowMillis - 1000,
+                localDate = java.time.LocalDate.of(2026, 5, 9),
+                timezoneId = "UTC"
+            )
+        )
+        val olderOpenId = history.insertRelapse(
+            com.habitwork.app.data.db.HabitRelapseEntity(
+                habitId = 5L,
+                occurredAtEpochMillis = nowMillis - 2000,
+                localDate = java.time.LocalDate.of(2026, 5, 8),
+                timezoneId = "UTC"
+            )
+        )
+        val scheduler = FakeAlarmScheduler()
+        val useCase = RestartHabitUseCase(repository, history, scheduler, time)
+
+        useCase(relapsed)
+
+        val relapses = history.getRelapsesForHabit(5L)
+        val open = relapses.first { it.id == openId }
+        val older = relapses.first { it.id == olderOpenId }
+        assertEquals(nowMillis, open.recoveredAtEpochMillis)
+        assertNull(older.recoveredAtEpochMillis)
+        assertFalse(relapses.isEmpty())
+    }
+
+    @Test
+    fun restartRejectsRoutineHabit() = runTest {
+        val routine = habit(id = 5L, kind = HabitKind.ROUTINE, state = HabitState.RELAPSED)
+        val repository = FakeHabitRepository().apply { habits[5L] = routine }
+        val history = FakeHabitHistoryRepository()
+        val scheduler = FakeAlarmScheduler()
+        val useCase = RestartHabitUseCase(repository, history, scheduler, time)
+
+        var rejected = false
+        try {
+            useCase(routine)
+        } catch (e: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+        assertTrue(scheduler.scheduled.isEmpty())
     }
 
     @Test
