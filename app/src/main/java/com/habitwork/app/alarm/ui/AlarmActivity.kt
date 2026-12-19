@@ -83,17 +83,11 @@ class AlarmActivity : ComponentActivity() {
                 viewModel = viewModel,
                 onDismiss = { finish() },
                 onMissing = {
-                    stopService(Intent(this@AlarmActivity, AlarmRingService::class.java))
+                    // Stop only this reminder's session. Other urgent alarms keep running.
+                    AlarmRingService.stopReminder(this@AlarmActivity, reminderId)
                     finish()
                 }
             )
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        if (isFinishing) {
-            stopService(Intent(this, AlarmRingService::class.java))
         }
     }
 }
@@ -247,7 +241,7 @@ fun AlarmScreen(
                         if (isAbstinence) {
                             Button(
                                 onClick = {
-                                    viewModel.handleRelapse(ui.habit) { onDismiss() }
+                                    viewModel.handleRelapse(ui.reminder, ui.habit) { onDismiss() }
                                 },
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
@@ -337,6 +331,7 @@ class AlarmViewModel(
     app: HabitWorkApp,
 ) : ViewModel() {
     private val container = app.container
+    private val appContext = app.applicationContext
 
     suspend fun load(reminderId: Long): AlarmUiData? {
         if (reminderId <= 0) return null
@@ -348,24 +343,33 @@ class AlarmViewModel(
         return AlarmUiData(habit = habit, reminder = reminder)
     }
 
-    fun handleRelapse(habit: HabitEntity, onDone: () -> Unit) {
+    fun handleRelapse(reminder: HabitReminder, habit: HabitEntity, onDone: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { container.relapseHabitUseCase(habit) }
-            withContext(Dispatchers.Main) { onDone() }
+            withContext(Dispatchers.Main) {
+                AlarmRingService.stopReminder(appContext, reminder.id)
+                onDone()
+            }
         }
     }
 
     fun handleDismiss(reminder: HabitReminder, habitName: String, onDone: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { container.reminderScheduler.dismiss(reminder, habitName) }
-            withContext(Dispatchers.Main) { onDone() }
+            val result = runCatching { container.reminderScheduler.dismiss(reminder, habitName) }
+            withContext(Dispatchers.Main) {
+                if (result.isSuccess) AlarmRingService.stopReminder(appContext, reminder.id)
+                onDone()
+            }
         }
     }
 
     fun handleSnooze(reminder: HabitReminder, habitName: String, minutes: Int, onDone: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { container.reminderScheduler.snooze(reminder, habitName, minutes) }
-            withContext(Dispatchers.Main) { onDone() }
+            val result = runCatching { container.reminderScheduler.snooze(reminder, habitName, minutes) }
+            withContext(Dispatchers.Main) {
+                if (result.isSuccess) AlarmRingService.stopReminder(appContext, reminder.id)
+                onDone()
+            }
         }
     }
 
@@ -375,7 +379,12 @@ class AlarmViewModel(
             if (outcome is CompleteDayOutcome.Recorded) {
                 runCatching { container.reminderScheduler.dismiss(reminder, habit.name) }
             }
-            withContext(Dispatchers.Main) { onDone(outcome) }
+            withContext(Dispatchers.Main) {
+                if (outcome is CompleteDayOutcome.Recorded) {
+                    AlarmRingService.stopReminder(appContext, reminder.id)
+                }
+                onDone(outcome)
+            }
         }
     }
 }

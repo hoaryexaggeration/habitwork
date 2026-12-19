@@ -181,5 +181,70 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * Version 3 to version 4: add task lists, subtasks, task events and
+     * advanced task columns. Existing task rows keep their IDs, statuses and
+     * values. New columns use explicit defaults so legacy rows stay readable.
+     */
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `task_lists` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`colorHex` TEXT NOT NULL, " +
+                    "`archived` INTEGER NOT NULL, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `task_subtasks` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`taskId` INTEGER NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`done` INTEGER NOT NULL, " +
+                    "`position` INTEGER NOT NULL, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_task_subtasks_taskId` " +
+                    "ON `task_subtasks` (`taskId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `task_events` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`taskId` INTEGER NOT NULL, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`fromDayKey` TEXT, " +
+                    "`toDayKey` TEXT, " +
+                    "`occurredAtEpochMillis` INTEGER NOT NULL, " +
+                    "`timezoneId` TEXT NOT NULL, " +
+                    "FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_task_events_taskId` " +
+                    "ON `task_events` (`taskId`)"
+            )
+
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `listId` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `priority` TEXT NOT NULL DEFAULT 'NONE'")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `startDayKey` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `startHour` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `startMinute` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `tags` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `archived` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `completedAtEpochMillis` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `skippedAtEpochMillis` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `reminderHour` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `reminderMinute` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `recurrenceKind` TEXT NOT NULL DEFAULT 'NONE'")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `recurrenceIntervalDays` INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `recurrenceWeekdays` TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `recurrenceSeriesId` TEXT")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

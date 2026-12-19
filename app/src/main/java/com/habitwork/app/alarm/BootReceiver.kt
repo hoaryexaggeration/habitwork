@@ -34,6 +34,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 app.container.reminderScheduler.rescheduleAll()
+                app.container.taskReminderScheduler.rescheduleAll()
             } finally {
                 pendingResult.finish()
             }

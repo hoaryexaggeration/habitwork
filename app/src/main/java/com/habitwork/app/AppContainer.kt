@@ -2,6 +2,7 @@ package com.habitwork.app
 
 import android.content.Context
 import com.habitwork.app.alarm.AndroidReminderScheduler
+import com.habitwork.app.alarm.AndroidTaskReminderScheduler
 import com.habitwork.app.core.time.AppClock
 import com.habitwork.app.core.time.TimeProvider
 import com.habitwork.app.data.db.AppDatabase
@@ -14,6 +15,7 @@ import com.habitwork.app.data.repository.SharedPreferencesReminderSettingsReposi
 import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
 import com.habitwork.app.domain.reminder.ReminderScheduler
 import com.habitwork.app.domain.reminder.ReminderSettingsRepository
+import com.habitwork.app.domain.task.TaskReminderScheduler
 import com.habitwork.app.domain.repository.ContactRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
@@ -35,6 +37,20 @@ import com.habitwork.app.domain.usecase.reminder.AddReminderUseCase
 import com.habitwork.app.domain.usecase.reminder.DeleteReminderUseCase
 import com.habitwork.app.domain.usecase.reminder.ToggleReminderUseCase
 import com.habitwork.app.domain.usecase.reminder.UpdateReminderUseCase
+import com.habitwork.app.domain.usecase.task.AddSubtaskUseCase
+import com.habitwork.app.domain.usecase.task.ArchiveTaskUseCase
+import com.habitwork.app.domain.usecase.task.CompleteTaskUseCase
+import com.habitwork.app.domain.usecase.task.CreateTaskListUseCase
+import com.habitwork.app.domain.usecase.task.CreateTaskUseCase
+import com.habitwork.app.domain.usecase.task.DeferTaskUseCase
+import com.habitwork.app.domain.usecase.task.DeleteSubtaskUseCase
+import com.habitwork.app.domain.usecase.task.DeleteTaskListUseCase
+import com.habitwork.app.domain.usecase.task.DeleteTaskUseCase
+import com.habitwork.app.domain.usecase.task.ReopenTaskUseCase
+import com.habitwork.app.domain.usecase.task.SkipTaskUseCase
+import com.habitwork.app.domain.usecase.task.ToggleSubtaskUseCase
+import com.habitwork.app.domain.usecase.task.UpdateTaskListUseCase
+import com.habitwork.app.domain.usecase.task.UpdateTaskUseCase
 
 class AppContainer(
     context: Context,
@@ -56,6 +72,11 @@ class AppContainer(
         appContext,
         reminderRepository,
         habitRepository,
+        timeProvider,
+    )
+    val taskReminderScheduler: TaskReminderScheduler = AndroidTaskReminderScheduler(
+        appContext,
+        taskRepository,
         timeProvider,
     )
 
@@ -98,4 +119,19 @@ class AppContainer(
     val updateReminderUseCase = UpdateReminderUseCase(reminderRepository, habitRepository, reminderScheduler)
     val deleteReminderUseCase = DeleteReminderUseCase(reminderRepository, reminderScheduler)
     val toggleReminderUseCase = ToggleReminderUseCase(reminderRepository, habitRepository, reminderScheduler)
+
+    val createTaskUseCase = CreateTaskUseCase(taskRepository, taskReminderScheduler, timeProvider)
+    val updateTaskUseCase = UpdateTaskUseCase(taskRepository, taskReminderScheduler)
+    val deleteTaskUseCase = DeleteTaskUseCase(taskRepository, taskReminderScheduler)
+    val completeTaskUseCase = CompleteTaskUseCase(taskRepository, taskReminderScheduler, timeProvider)
+    val skipTaskUseCase = SkipTaskUseCase(taskRepository, taskReminderScheduler, timeProvider)
+    val reopenTaskUseCase = ReopenTaskUseCase(taskRepository, taskReminderScheduler, timeProvider)
+    val deferTaskUseCase = DeferTaskUseCase(taskRepository, taskReminderScheduler, timeProvider)
+    val archiveTaskUseCase = ArchiveTaskUseCase(taskRepository, taskReminderScheduler, timeProvider)
+    val addSubtaskUseCase = AddSubtaskUseCase(taskRepository, timeProvider)
+    val toggleSubtaskUseCase = ToggleSubtaskUseCase(taskRepository)
+    val deleteSubtaskUseCase = DeleteSubtaskUseCase(taskRepository)
+    val createTaskListUseCase = CreateTaskListUseCase(taskRepository, timeProvider)
+    val updateTaskListUseCase = UpdateTaskListUseCase(taskRepository)
+    val deleteTaskListUseCase = DeleteTaskListUseCase(taskRepository)
 }

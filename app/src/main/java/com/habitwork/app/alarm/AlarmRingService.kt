@@ -21,10 +21,26 @@ class AlarmRingService : Service() {
     companion object {
         const val EXTRA_SOUND_URI = "sound_uri"
         const val EXTRA_VIBRATION = "vibration"
+        const val ACTION_STOP_REMINDER = "com.habitwork.app.action.STOP_REMINDER"
+
+        fun stopIntent(context: Context, reminderId: Long): Intent =
+            Intent(context, AlarmRingService::class.java).apply {
+                action = ACTION_STOP_REMINDER
+                putExtra(AlarmReceiver.EXTRA_REMINDER_ID, reminderId)
+            }
+
+        /**
+         * Stops only the alarm session for this reminder. Other active urgent
+         * reminders keep ringing or move to the front of the queue.
+         */
+        fun stopReminder(context: Context, reminderId: Long) {
+            if (reminderId <= 0) return
+            runCatching { context.startService(stopIntent(context, reminderId)) }
+        }
     }
 
+    private val sessionQueue = AlarmSessionQueue()
     private var mediaPlayer: MediaPlayer? = null
-    private var activeReminderId: Long = -1L
 
     override fun onCreate() {
         super.onCreate()
@@ -32,22 +48,56 @@ class AlarmRingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_REMINDER) {
+            val reminderId = intent.getLongExtra(AlarmReceiver.EXTRA_REMINDER_ID, -1L)
+            stopReminderSession(reminderId)
+            return START_NOT_STICKY
+        }
+
         val reminderId = intent?.getLongExtra(AlarmReceiver.EXTRA_REMINDER_ID, -1) ?: -1
         val habitName = intent?.getStringExtra(AlarmReceiver.EXTRA_HABIT_NAME) ?: "Habit"
         val soundUri = intent?.getStringExtra(EXTRA_SOUND_URI)
         val vibrationName = intent?.getStringExtra(EXTRA_VIBRATION)
         if (reminderId <= 0) {
-            stopSelf()
+            if (sessionQueue.isEmpty()) stopSelf()
             return START_NOT_STICKY
         }
-        activeReminderId = reminderId
+
+        val session = AlarmSession(
+            reminderId = reminderId,
+            habitName = habitName,
+            soundUri = soundUri,
+            vibrationName = vibrationName,
+        )
+        val previousActive = sessionQueue.add(session)
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
         startForeground(
             ReminderNotifications.notificationId(reminderId),
-            ReminderNotifications.buildUrgentNotification(this, reminderId, habitName),
+            ReminderNotifications.buildUrgentNotification(
+                this,
+                reminderId,
+                habitName,
+                allowFullScreen = true,
+            ),
         )
+        // Switching the foreground notification can remove the old foreground
+        // notification. Re-post the earlier active session without a full-screen
+        // intent so it stays visible and can be opened or dismissed on its own.
+        if (previousActive != null) {
+            manager.notify(
+                ReminderNotifications.notificationId(previousActive.reminderId),
+                ReminderNotifications.buildUrgentNotification(
+                    this,
+                    previousActive.reminderId,
+                    previousActive.habitName,
+                    allowFullScreen = false,
+                ),
+            )
+        }
+
         val fallbackUsed = playAlarmSound(soundUri)
         if (fallbackUsed) {
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.notify(
                 ReminderNotifications.notificationId(reminderId),
                 ReminderNotifications.buildUrgentNotification(
@@ -55,11 +105,53 @@ class AlarmRingService : Service() {
                     reminderId,
                     habitName,
                     soundFallbackUsed = true,
+                    allowFullScreen = true,
                 ),
             )
         }
         startVibration(vibrationName)
         return START_NOT_STICKY
+    }
+
+    private fun stopReminderSession(reminderId: Long) {
+        if (reminderId <= 0) return
+        val result = sessionQueue.remove(reminderId)
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(ReminderNotifications.notificationId(reminderId))
+
+        if (sessionQueue.isEmpty()) {
+            stopPlayback()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+
+        if (result.wasActive) {
+            val next = result.newActive ?: return
+            startForeground(
+                ReminderNotifications.notificationId(next.reminderId),
+                ReminderNotifications.buildUrgentNotification(
+                    this,
+                    next.reminderId,
+                    next.habitName,
+                    allowFullScreen = false,
+                ),
+            )
+            val fallbackUsed = playAlarmSound(next.soundUri)
+            if (fallbackUsed) {
+                manager.notify(
+                    ReminderNotifications.notificationId(next.reminderId),
+                    ReminderNotifications.buildUrgentNotification(
+                        this,
+                        next.reminderId,
+                        next.habitName,
+                        soundFallbackUsed = true,
+                        allowFullScreen = false,
+                    ),
+                )
+            }
+            startVibration(next.vibrationName)
+        }
     }
 
     /** Returns true when a custom sound URI failed and the default sound is used. */
@@ -139,11 +231,20 @@ class AlarmRingService : Service() {
         mediaPlayer = null
     }
 
+    private fun stopPlayback() {
+        stopSound()
+        stopVibration()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        stopSound()
-        stopVibration()
+        stopPlayback()
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        sessionQueue.sessions().forEach { session ->
+            manager.cancel(ReminderNotifications.notificationId(session.reminderId))
+        }
+        sessionQueue.clear()
         super.onDestroy()
     }
 }

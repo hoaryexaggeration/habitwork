@@ -82,6 +82,7 @@ object ReminderNotifications {
         reminderId: Long,
         habitName: String,
         soundFallbackUsed: Boolean = false,
+        allowFullScreen: Boolean = true,
     ): Notification {
         val contentIntent = alarmPendingIntent(context, reminderId, habitName)
         val builder = NotificationCompat.Builder(context, CHANNEL_URGENT)
@@ -95,8 +96,9 @@ object ReminderNotifications {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setAutoCancel(false)
+            .setOnlyAlertOnce(!allowFullScreen)
             .setContentIntent(contentIntent)
-        if (canUseFullScreenIntent(context)) {
+        if (allowFullScreen && canUseFullScreenIntent(context)) {
             builder.setFullScreenIntent(contentIntent, true)
         }
         return builder.build()

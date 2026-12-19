@@ -21,8 +21,11 @@ import androidx.room.TypeConverters
         HabitStreakSnapshotEntity::class,
         HabitReminderEntity::class,
         ReminderStateEntity::class,
+        TaskListEntity::class,
+        TaskSubtaskEntity::class,
+        TaskEventEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

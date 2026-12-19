@@ -47,11 +47,26 @@ interface HabitDao {
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks WHERE dayKey = :dayKey ORDER BY hour IS NULL, hour, minute, id DESC")
+    @Query("SELECT * FROM tasks WHERE dayKey = :dayKey AND archived = 0 ORDER BY hour IS NULL, hour, minute, id DESC")
     fun observeForDay(dayKey: String): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE dayKey = :dayKey ORDER BY hour IS NULL, hour, minute, id DESC")
     suspend fun tasksSnapshot(dayKey: String): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks ORDER BY dayKey, hour IS NULL, hour, minute, id DESC")
+    fun observeAllTasks(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks ORDER BY dayKey, hour IS NULL, hour, minute, id DESC")
+    suspend fun allTasksSnapshot(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun byId(id: Long): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE recurrenceSeriesId = :seriesId AND dayKey = :dayKey LIMIT 1")
+    suspend fun findInSeries(seriesId: String, dayKey: String): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE status = 'PENDING' AND archived = 0 AND reminderHour IS NOT NULL AND reminderMinute IS NOT NULL")
+    suspend fun pendingWithReminderSnapshot(): List<TaskEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(task: TaskEntity): Long
@@ -61,6 +76,51 @@ interface TaskDao {
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM task_lists ORDER BY name COLLATE NOCASE, id")
+    fun observeLists(): Flow<List<TaskListEntity>>
+
+    @Query("SELECT * FROM task_lists ORDER BY name COLLATE NOCASE, id")
+    suspend fun listsSnapshot(): List<TaskListEntity>
+
+    @Query("SELECT * FROM task_lists WHERE id = :id")
+    suspend fun listById(id: Long): TaskListEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertList(list: TaskListEntity): Long
+
+    @Update
+    suspend fun updateList(list: TaskListEntity)
+
+    @Query("DELETE FROM task_lists WHERE id = :id")
+    suspend fun deleteList(id: Long)
+
+    @Query("UPDATE tasks SET listId = NULL WHERE listId = :listId")
+    suspend fun moveTasksToInbox(listId: Long)
+
+    @Query("SELECT * FROM task_subtasks ORDER BY taskId, position, id")
+    fun observeAllSubtasks(): Flow<List<TaskSubtaskEntity>>
+
+    @Query("SELECT * FROM task_subtasks WHERE taskId = :taskId ORDER BY position, id")
+    suspend fun subtasksFor(taskId: Long): List<TaskSubtaskEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSubtask(subtask: TaskSubtaskEntity): Long
+
+    @Update
+    suspend fun updateSubtask(subtask: TaskSubtaskEntity)
+
+    @Query("DELETE FROM task_subtasks WHERE id = :id")
+    suspend fun deleteSubtask(id: Long)
+
+    @Insert
+    suspend fun insertEvent(event: TaskEventEntity): Long
+
+    @Query("SELECT * FROM task_events WHERE taskId = :taskId ORDER BY occurredAtEpochMillis DESC, id DESC")
+    suspend fun eventsFor(taskId: Long): List<TaskEventEntity>
+
+    @Query("SELECT * FROM task_events WHERE taskId = :taskId ORDER BY occurredAtEpochMillis DESC, id DESC")
+    fun observeEventsFor(taskId: Long): Flow<List<TaskEventEntity>>
 }
 
 @Dao
