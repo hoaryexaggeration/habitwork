@@ -25,6 +25,7 @@ For every task:
 5. Run relevant unit/tests and the Docker APK build where available.
 6. Inspect `git diff`, report changed files, migration impact, test/build results and known limitations.
 7. Update `docs/DEVELOPMENT_STATUS.md` only after reporting the actual result.
+8. At the end of every phase, create `auditreport/PHASE_XX_IMPLEMENTATION_AUDIT.md`. Include scope and acceptance criteria with PASS/FAIL/NOT RUN, slice details, files changed, schema/migration impact, permissions/platform impact, test and build results, APK path/version/size/certificate, manual phone results or NOT RUN, deviations and follow-ups. Update `auditreport/README.md`. Use only verified results.
 
 Never claim a build or test passed unless the command completed successfully and its output was checked. If Docker or Android tooling is unavailable, state that plainly and do not simulate success.
 
@@ -101,3 +102,4 @@ The build script uses Docker Compose. Inspect the script and compose configurati
 - Manual phone test steps
 - Known limitations / follow-up work
 - Updated development status
+- Phase implementation audit path: `auditreport/PHASE_XX_IMPLEMENTATION_AUDIT.md`

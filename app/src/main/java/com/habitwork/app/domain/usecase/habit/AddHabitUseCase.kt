@@ -5,15 +5,20 @@ import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
 import com.habitwork.app.data.db.HabitScheduleEntity
 import com.habitwork.app.data.db.HabitState
-import com.habitwork.app.domain.alarm.HabitAlarmScheduler
 import com.habitwork.app.domain.habit.ScheduleKind
+import com.habitwork.app.domain.reminder.HabitReminder
+import com.habitwork.app.domain.reminder.ReminderScheduler
+import com.habitwork.app.domain.reminder.toEntity
+import com.habitwork.app.domain.reminder.toHabitReminder
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
+import com.habitwork.app.domain.repository.ReminderRepository
 
 class AddHabitUseCase(
     private val repository: HabitRepository,
     private val historyRepository: HabitHistoryRepository,
-    private val alarmScheduler: HabitAlarmScheduler,
+    private val reminderRepository: ReminderRepository,
+    private val reminderScheduler: ReminderScheduler,
     private val timeProvider: TimeProvider
 ) {
     suspend operator fun invoke(
@@ -23,6 +28,11 @@ class AddHabitUseCase(
         alarmMinute: Int?
     ): Long {
         val now = timeProvider.nowMillis()
+        val hasAlarm = alarmHour != null && alarmMinute != null
+        if (hasAlarm) {
+            require(alarmHour in 0..23) { "alarmHour must be 0 to 23" }
+            require(alarmMinute in 0..59) { "alarmMinute must be 0 to 59" }
+        }
         val habit = HabitEntity(
             name = name,
             kind = kind,
@@ -47,7 +57,19 @@ class AddHabitUseCase(
                     createdAtEpochMillis = now,
                 )
             )
-            alarmScheduler.schedule(habit.copy(id = habitId))
+            if (hasAlarm) {
+                val reminder = HabitReminder(
+                    habitId = habitId,
+                    hour = alarmHour!!,
+                    minute = alarmMinute!!,
+                    createdAtEpochMillis = now,
+                )
+                val reminderId = reminderRepository.insertReminder(reminder.toEntity())
+                reminderScheduler.schedule(
+                    reminder.copy(id = reminderId),
+                    habit.name,
+                )
+            }
         }
         return habitId
     }

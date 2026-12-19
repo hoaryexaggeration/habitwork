@@ -120,5 +120,66 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /**
+     * Version 2 to version 3: add reminder tables. Each habit with a complete
+     * legacy alarm time gets one daily urgent reminder. Old tables stay as is.
+     */
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `habit_reminders` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`habitId` INTEGER NOT NULL, " +
+                    "`hour` INTEGER NOT NULL, " +
+                    "`minute` INTEGER NOT NULL, " +
+                    "`weekdays` TEXT NOT NULL, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`enabled` INTEGER NOT NULL, " +
+                    "`snoozeMinutes` INTEGER NOT NULL, " +
+                    "`soundUri` TEXT, " +
+                    "`vibration` TEXT NOT NULL, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_habit_reminders_habitId` " +
+                    "ON `habit_reminders` (`habitId`)"
+            )
+
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `reminder_state` (" +
+                    "`reminderId` INTEGER NOT NULL, " +
+                    "`snoozeUntilEpochMillis` INTEGER, " +
+                    "`lastTriggeredAtEpochMillis` INTEGER, " +
+                    "PRIMARY KEY(`reminderId`), " +
+                    "FOREIGN KEY(`reminderId`) REFERENCES `habit_reminders`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+            )
+
+            val now = AppClock.provider.nowMillis()
+            db.query(
+                "SELECT `id`, `alarmHour`, `alarmMinute` FROM `habits` " +
+                    "WHERE `alarmHour` IS NOT NULL AND `alarmMinute` IS NOT NULL"
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val habitId = cursor.getLong(0)
+                    val hour = cursor.getInt(1)
+                    val minute = cursor.getInt(2)
+                    if (hour in 0..23 && minute in 0..59) {
+                        db.execSQL(
+                            "INSERT INTO `habit_reminders` " +
+                                "(`habitId`, `hour`, `minute`, `weekdays`, `type`, " +
+                                "`enabled`, `snoozeMinutes`, `soundUri`, `vibration`, " +
+                                "`createdAtEpochMillis`) " +
+                                "VALUES (?, ?, ?, '', 'URGENT', 1, 10, NULL, 'SHORT', ?)",
+                            arrayOf<Any>(habitId, hour, minute, now)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

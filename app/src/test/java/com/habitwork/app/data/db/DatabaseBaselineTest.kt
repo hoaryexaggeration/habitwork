@@ -27,7 +27,7 @@ import java.time.ZoneId
  *
  * Builds a real populated database file using the exact v1 DDL from
  * app/schemas/.../1.json, then opens it through the current Room AppDatabase
- * with Migrations.MIGRATION_1_2 and checks that no existing row or field changed.
+ * with Migrations.ALL and checks that no existing row or field changed.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = TestApplication::class)
@@ -53,7 +53,7 @@ class DatabaseBaselineTest {
     }
 
     @Test
-    fun populatedV1DatabaseMigratesToV2WithoutDataLoss() = runBlocking {
+    fun populatedV1DatabaseMigratesToCurrentWithoutDataLoss() = runBlocking {
         V1DatabaseFixture.createPopulated(context, dbName)
 
         val room = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
@@ -61,7 +61,7 @@ class DatabaseBaselineTest {
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(2, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
+            assertEquals(3, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
                 it.moveToFirst()
                 it.getInt(0)
             })

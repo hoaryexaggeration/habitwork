@@ -3,16 +3,19 @@ package com.habitwork.app.domain.usecase.habit
 import com.habitwork.app.core.time.TimeProvider
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.domain.alarm.HabitAlarmScheduler
+import com.habitwork.app.domain.reminder.ReminderScheduler
+import com.habitwork.app.domain.reminder.syncHabitReminders
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
+import com.habitwork.app.domain.repository.ReminderRepository
 import com.habitwork.app.util.HabitUtils
 
-/** Restarts an abstinence habit and marks its latest open relapse as recovered. */
+/** Restarts an abstinence habit, marks its latest open relapse recovered and schedules reminders. */
 class RestartHabitUseCase(
     private val repository: HabitRepository,
     private val historyRepository: HabitHistoryRepository,
-    private val alarmScheduler: HabitAlarmScheduler,
+    private val reminderRepository: ReminderRepository,
+    private val reminderScheduler: ReminderScheduler,
     private val timeProvider: TimeProvider
 ) {
     suspend operator fun invoke(habit: HabitEntity): HabitEntity {
@@ -27,7 +30,8 @@ class RestartHabitUseCase(
                 openRelapse.copy(recoveredAtEpochMillis = nowMillis)
             )
         }
-        alarmScheduler.schedule(updated)
+        val reminders = reminderRepository.getRemindersForHabit(habit.id)
+        syncHabitReminders(updated, reminders, reminderScheduler)
         return updated
     }
 }

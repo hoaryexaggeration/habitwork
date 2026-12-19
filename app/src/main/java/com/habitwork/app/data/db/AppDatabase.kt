@@ -19,8 +19,10 @@ import androidx.room.TypeConverters
         HabitRelapseEntity::class,
         StreakFreezeEntity::class,
         HabitStreakSnapshotEntity::class,
+        HabitReminderEntity::class,
+        ReminderStateEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -30,6 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reviewDao(): ReviewDao
     abstract fun contactDao(): ContactDao
     abstract fun habitHistoryDao(): HabitHistoryDao
+    abstract fun reminderDao(): ReminderDao
 
     companion object {
         const val NAME = "habitwork.db"

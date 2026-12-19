@@ -20,8 +20,13 @@ import com.habitwork.app.domain.habit.HabitStatisticsEngine
 import com.habitwork.app.domain.habit.ScheduleKind
 import com.habitwork.app.domain.habit.StreakEngine
 import com.habitwork.app.domain.habit.toHabitSchedule
+import com.habitwork.app.domain.reminder.HabitReminder
+import com.habitwork.app.domain.reminder.QuietHoursSettings
+import com.habitwork.app.domain.reminder.ReminderSettingsRepository
+import com.habitwork.app.domain.reminder.toHabitReminder
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
+import com.habitwork.app.domain.repository.ReminderRepository
 import com.habitwork.app.domain.usecase.habit.AddHabitUseCase
 import com.habitwork.app.domain.usecase.habit.CompleteHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.DeleteHabitUseCase
@@ -33,6 +38,10 @@ import com.habitwork.app.domain.usecase.habit.UndoHabitCompletionUseCase
 import com.habitwork.app.domain.usecase.habit.UndoHabitFreezeUseCase
 import com.habitwork.app.domain.usecase.habit.UpdateHabitScheduleUseCase
 import com.habitwork.app.domain.usecase.habit.UpdateHabitUseCase
+import com.habitwork.app.domain.usecase.reminder.AddReminderUseCase
+import com.habitwork.app.domain.usecase.reminder.DeleteReminderUseCase
+import com.habitwork.app.domain.usecase.reminder.ToggleReminderUseCase
+import com.habitwork.app.domain.usecase.reminder.UpdateReminderUseCase
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -43,7 +52,8 @@ import java.time.LocalDate
 
 data class StreaksState(
     val habits: List<HabitWithStreak> = emptyList(),
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val quietHours: QuietHoursSettings = QuietHoursSettings(),
 )
 
 data class HabitWithStreak(
@@ -59,11 +69,14 @@ data class HabitWithStreak(
     val recentDays: List<HabitDayRecord> = emptyList(),
     val currentSchedule: HabitSchedule? = null,
     val statistics: HabitStatistics? = null,
+    val reminders: List<HabitReminder> = emptyList(),
 )
 
 class StreaksViewModel(
     private val repository: HabitRepository,
     private val historyRepository: HabitHistoryRepository,
+    private val reminderRepository: ReminderRepository,
+    private val reminderSettingsRepository: ReminderSettingsRepository,
     private val addHabitUseCase: AddHabitUseCase,
     private val deleteHabitUseCase: DeleteHabitUseCase,
     private val relapseHabitUseCase: RelapseHabitUseCase,
@@ -75,6 +88,10 @@ class StreaksViewModel(
     private val undoHabitFreezeUseCase: UndoHabitFreezeUseCase,
     private val updateHabitScheduleUseCase: UpdateHabitScheduleUseCase,
     private val refreshHabitStreakUseCase: RefreshHabitStreakUseCase,
+    private val addReminderUseCase: AddReminderUseCase,
+    private val updateReminderUseCase: UpdateReminderUseCase,
+    private val deleteReminderUseCase: DeleteReminderUseCase,
+    private val toggleReminderUseCase: ToggleReminderUseCase,
     private val timeProvider: TimeProvider
 ) : ViewModel() {
 
@@ -82,6 +99,7 @@ class StreaksViewModel(
     val state = _state
 
     init {
+        _state.update { it.copy(quietHours = reminderSettingsRepository.get()) }
         loadHabits()
     }
 
@@ -93,7 +111,8 @@ class StreaksViewModel(
                 historyRepository.allSchedules,
                 historyRepository.allCompletions,
                 historyRepository.allFreezes,
-            ) { habits, schedules, completions, freezes ->
+                reminderRepository.allReminders,
+            ) { habits, schedules, completions, freezes, reminders ->
                 val now = timeProvider.nowInstant()
                 val fallbackZone = timeProvider.zoneId().id
                 habits.map { habit ->
@@ -118,6 +137,9 @@ class StreaksViewModel(
                         days = HISTORY_DAYS,
                     )
                     val currentSchedule = StreakEngine.currentSchedule(habitSchedules)
+                    val habitReminders = reminders
+                        .filter { it.habitId == habit.id }
+                        .map { it.toHabitReminder() }
                     val withStreak = if (habit.kind == HabitKind.ROUTINE) {
                         val streak = StreakEngine.calculateRoutine(
                             schedules = habitSchedules,
@@ -144,6 +166,7 @@ class StreaksViewModel(
                             recentDays = projection.recentDays,
                             currentSchedule = currentSchedule,
                             statistics = statistics,
+                            reminders = habitReminders,
                         )
                     } else {
                         val currentDays = HabitUtils.calculateCurrentStreak(habit, timeProvider)
@@ -164,6 +187,7 @@ class StreaksViewModel(
                                 currentCleanDays = currentDays.coerceAtLeast(0L).toInt(),
                                 longestCleanDays = longestDays.coerceAtLeast(0L).toInt(),
                             ),
+                            reminders = habitReminders,
                         )
                     }
                     withStreak
@@ -253,6 +277,45 @@ class StreaksViewModel(
         }
     }
 
+    fun saveReminder(reminder: HabitReminder) {
+        viewModelScope.launch {
+            runCatching {
+                if (reminder.id == 0L) {
+                    addReminderUseCase(
+                        habitId = reminder.habitId,
+                        hour = reminder.hour,
+                        minute = reminder.minute,
+                        weekdays = reminder.weekdays,
+                        type = reminder.type,
+                        enabled = reminder.enabled,
+                        snoozeMinutes = reminder.snoozeMinutes,
+                        soundUri = reminder.soundUri,
+                        vibration = reminder.vibration,
+                    )
+                } else {
+                    updateReminderUseCase(reminder)
+                }
+            }
+        }
+    }
+
+    fun deleteReminder(reminderId: Long) {
+        viewModelScope.launch {
+            runCatching { deleteReminderUseCase(reminderId) }
+        }
+    }
+
+    fun toggleReminder(reminderId: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            runCatching { toggleReminderUseCase(reminderId, enabled) }
+        }
+    }
+
+    fun saveQuietHours(settings: QuietHoursSettings) {
+        reminderSettingsRepository.set(settings)
+        _state.update { it.copy(quietHours = settings) }
+    }
+
     companion object {
         private const val HISTORY_DAYS = 14
         private const val DAY_MILLIS = 1000L * 60 * 60 * 24
@@ -264,6 +327,8 @@ class StreaksViewModel(
                 StreaksViewModel(
                     container.habitRepository,
                     container.habitHistoryRepository,
+                    container.reminderRepository,
+                    container.reminderSettingsRepository,
                     container.addHabitUseCase,
                     container.deleteHabitUseCase,
                     container.relapseHabitUseCase,
@@ -275,6 +340,10 @@ class StreaksViewModel(
                     container.undoHabitFreezeUseCase,
                     container.updateHabitScheduleUseCase,
                     container.refreshHabitStreakUseCase,
+                    container.addReminderUseCase,
+                    container.updateReminderUseCase,
+                    container.deleteReminderUseCase,
+                    container.toggleReminderUseCase,
                     container.timeProvider
                 )
             }

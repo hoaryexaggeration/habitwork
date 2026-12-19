@@ -10,24 +10,33 @@ import kotlinx.coroutines.launch
 
 class BootReceiver : BroadcastReceiver() {
 
+    companion object {
+        const val ACTION_EXACT_ALARM_PERMISSION_CHANGED =
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action
+        val action = intent.action ?: return
         when (action) {
             Intent.ACTION_BOOT_COMPLETED,
-            "android.intent.action.TIME_SET",
-            "android.intent.action.TIMEZONE_CHANGED" -> {
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            ACTION_EXACT_ALARM_PERMISSION_CHANGED -> {
                 rescheduleAlarms(context)
             }
         }
     }
 
     private fun rescheduleAlarms(context: Context) {
+        val pendingResult = goAsync()
         val app = context.applicationContext as HabitWorkApp
         CoroutineScope(Dispatchers.IO).launch {
-            val container = app.container
-            val habits = container.habitRepository.getAllHabitsSnapshot()
-
-            habits.forEach { habit -> container.alarmScheduler.schedule(habit) }
+            try {
+                app.container.reminderScheduler.rescheduleAll()
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 }

@@ -1,23 +1,34 @@
 package com.habitwork.app.alarm.ui
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -33,21 +45,23 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.habitwork.app.HabitWorkApp
-import com.habitwork.app.alarm.AlarmManagerHelper
+import com.habitwork.app.alarm.AlarmReceiver
 import com.habitwork.app.alarm.AlarmRingService
+import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.domain.repository.HabitRepository
-import com.habitwork.app.util.HabitUtils
+import com.habitwork.app.data.db.HabitState
+import com.habitwork.app.domain.reminder.HabitReminder
+import com.habitwork.app.domain.reminder.toHabitReminder
+import com.habitwork.app.domain.usecase.habit.CompleteDayOutcome
+import com.habitwork.app.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AlarmActivity : ComponentActivity() {
 
     private val viewModel: AlarmViewModel by lazy {
-        AlarmViewModel(
-            applicationContext,
-            (application as HabitWorkApp).container.habitRepository
-        )
+        AlarmViewModel(application as HabitWorkApp)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,11 +74,11 @@ class AlarmActivity : ComponentActivity() {
         )
 
         setContent {
-            val habitId = intent.getLongExtra("habit_id", -1)
-            val habitName = intent.getStringExtra("habit_name") ?: "Habit"
+            val reminderId = intent.getLongExtra(AlarmReceiver.EXTRA_REMINDER_ID, -1)
+            val habitName = intent.getStringExtra(AlarmReceiver.EXTRA_HABIT_NAME) ?: "Habit"
 
             AlarmScreen(
-                habitId = habitId,
+                reminderId = reminderId,
                 habitName = habitName,
                 viewModel = viewModel,
                 onDismiss = { finish() },
@@ -84,139 +98,211 @@ class AlarmActivity : ComponentActivity() {
     }
 }
 
+data class AlarmUiData(
+    val habit: HabitEntity,
+    val reminder: HabitReminder,
+)
+
 @Composable
 fun AlarmScreen(
-    habitId: Long,
+    reminderId: Long,
     habitName: String,
     viewModel: AlarmViewModel,
     onDismiss: () -> Unit,
     onMissing: () -> Unit
 ) {
     var showSnoozeOptions by remember { mutableStateOf(false) }
-    var habitKind by remember { mutableStateOf<HabitKind?>(null) }
+    var data by remember { mutableStateOf<AlarmUiData?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(habitId) {
-        val habit = viewModel.loadHabit(habitId)
-        if (habit == null || !HabitUtils.shouldTriggerAlarm(habit)) {
+    LaunchedEffect(reminderId) {
+        val loaded = viewModel.load(reminderId)
+        if (loaded == null) {
             onMissing()
         } else {
-            habitKind = habit.kind
+            data = loaded
         }
     }
 
-    Column(
+    val ui = data
+    if (ui == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        }
+        return
+    }
+
+    val displayName = ui.habit.name.ifBlank { habitName }
+    val isAbstinence = ui.habit.kind == HabitKind.ABSTINENCE
+    val isRoutine = ui.habit.kind == HabitKind.ROUTINE
+    val snoozeOptions = (listOf(ui.reminder.snoozeMinutes) + listOf(5, 15, 30, 60))
+        .filter { it in 1..240 }
+        .distinct()
+        .sorted()
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        MaterialTheme.colorScheme.background,
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "⏰ Habit Alarm",
-                    fontSize = 20.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
                 )
+            }
 
-                Text(
-                    text = habitName,
-                    fontSize = 32.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
+            Text(
+                text = DateUtils.formatTime(ui.reminder.hour, ui.reminder.minute),
+                fontSize = 56.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
 
-                Text(
-                    text = "Time to check in on your habit!",
-                    fontSize = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+            Text(
+                text = displayName,
+                fontSize = 28.sp,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
 
-                if (!showSnoozeOptions) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (habitKind == HabitKind.ABSTINENCE) {
+            Text(
+                text = "Time to check in on your habit!",
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (!showSnoozeOptions) {
+                        message?.let { text ->
+                            Text(
+                                text = text,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+                        if (isRoutine) {
                             Button(
                                 onClick = {
-                                    viewModel.handleRelapse(habitId)
-                                    onDismiss()
+                                    viewModel.handleCheckIn(ui.reminder, ui.habit) { outcome ->
+                                        if (outcome is CompleteDayOutcome.Recorded) {
+                                            onDismiss()
+                                        } else {
+                                            message = "Today is not a scheduled day for this habit."
+                                        }
+                                    }
                                 },
+                                shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.error
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
                             ) {
-                                Text("I Relapsed", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("Check in", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        if (isAbstinence) {
+                            Button(
+                                onClick = {
+                                    viewModel.handleRelapse(ui.habit) { onDismiss() }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                            ) {
+                                Text("I Relapsed", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
                         Button(
                             onClick = { showSnoozeOptions = true },
+                            shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Snooze", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                viewModel.handleDismiss(habitId)
-                                onDismiss()
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.outline
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Dismiss", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("Snooze for:", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        SnoozeOptionButton("5 minutes") {
-                            viewModel.handleSnooze(habitId, habitName, 5)
-                            onDismiss()
-                        }
-                        SnoozeOptionButton("15 minutes") {
-                            viewModel.handleSnooze(habitId, habitName, 15)
-                            onDismiss()
-                        }
-                        SnoozeOptionButton("30 minutes") {
-                            viewModel.handleSnooze(habitId, habitName, 30)
-                            onDismiss()
-                        }
-                        SnoozeOptionButton("1 hour") {
-                            viewModel.handleSnooze(habitId, habitName, 60)
-                            onDismiss()
-                        }
-                        Button(
-                            onClick = { showSnoozeOptions = false },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.outline
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 16.dp)
+                                .height(54.dp)
                         ) {
-                            Text("Back", fontSize = 16.sp)
+                            Text("Snooze", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        TextButton(
+                            onClick = {
+                                viewModel.handleDismiss(ui.reminder, displayName) { onDismiss() }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Dismiss", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        }
+                    } else {
+                        Text(
+                            text = "Snooze for",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        snoozeOptions.forEach { minutes ->
+                            SnoozeOptionButton(snoozeLabel(minutes, ui.reminder.snoozeMinutes)) {
+                                viewModel.handleSnooze(ui.reminder, displayName, minutes) { onDismiss() }
+                            }
+                        }
+                        TextButton(
+                            onClick = { showSnoozeOptions = false },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        ) {
+                            Text("Back", fontSize = 15.sp)
                         }
                     }
                 }
@@ -225,50 +311,71 @@ fun AlarmScreen(
     }
 }
 
+private fun snoozeLabel(minutes: Int, defaultMinutes: Int): String {
+    val base = if (minutes == 60) "1 hour" else "$minutes minutes"
+    return if (minutes == defaultMinutes) "$base (default)" else base
+}
+
 @Composable
 fun SnoozeOptionButton(label: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(52.dp)
     ) {
-        Text(label, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 class AlarmViewModel(
-    context: Context,
-    private val repository: HabitRepository
+    app: HabitWorkApp,
 ) : ViewModel() {
-    private val appContext = context.applicationContext
+    private val container = app.container
 
-    suspend fun loadHabit(habitId: Long) = repository.getHabit(habitId)
+    suspend fun load(reminderId: Long): AlarmUiData? {
+        if (reminderId <= 0) return null
+        val reminderEntity = container.reminderRepository.getReminder(reminderId) ?: return null
+        val reminder = reminderEntity.toHabitReminder()
+        if (!reminder.enabled) return null
+        val habit = container.habitRepository.getHabit(reminder.habitId) ?: return null
+        if (habit.state != HabitState.ACTIVE) return null
+        return AlarmUiData(habit = habit, reminder = reminder)
+    }
 
-    fun handleRelapse(habitId: Long) {
+    fun handleRelapse(habit: HabitEntity, onDone: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val habit = repository.getHabit(habitId) ?: return@launch
-            if (habit.kind != HabitKind.ABSTINENCE) return@launch
-            val updated = HabitUtils.relapse(habit)
-            repository.updateHabit(updated)
-            AlarmManagerHelper.cancelHabitAlarm(appContext, habitId)
-            AlarmManagerHelper.cancelSnooze(appContext, habitId)
+            runCatching { container.relapseHabitUseCase(habit) }
+            withContext(Dispatchers.Main) { onDone() }
         }
     }
 
-    fun handleDismiss(habitId: Long) {
+    fun handleDismiss(reminder: HabitReminder, habitName: String, onDone: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            AlarmManagerHelper.cancelSnooze(appContext, habitId)
-            val habit = repository.getHabit(habitId) ?: return@launch
-            AlarmManagerHelper.scheduleHabitAlarms(appContext, listOf(habit))
+            runCatching { container.reminderScheduler.dismiss(reminder, habitName) }
+            withContext(Dispatchers.Main) { onDone() }
         }
     }
 
-    fun handleSnooze(habitId: Long, habitName: String, minutes: Int) {
-        AlarmManagerHelper.cancelSnooze(appContext, habitId)
-        AlarmManagerHelper.scheduleSnooze(appContext, habitId, habitName, minutes)
+    fun handleSnooze(reminder: HabitReminder, habitName: String, minutes: Int, onDone: () -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { container.reminderScheduler.snooze(reminder, habitName, minutes) }
+            withContext(Dispatchers.Main) { onDone() }
+        }
+    }
+
+    fun handleCheckIn(reminder: HabitReminder, habit: HabitEntity, onDone: (CompleteDayOutcome) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val outcome = container.completeHabitDayUseCase(habit.id)
+            if (outcome is CompleteDayOutcome.Recorded) {
+                runCatching { container.reminderScheduler.dismiss(reminder, habit.name) }
+            }
+            withContext(Dispatchers.Main) { onDone(outcome) }
+        }
     }
 }

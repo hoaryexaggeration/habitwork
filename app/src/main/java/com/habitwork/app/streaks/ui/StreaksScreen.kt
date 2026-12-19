@@ -6,25 +6,37 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,16 +44,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +60,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -63,6 +77,7 @@ import com.habitwork.app.domain.habit.CompletionDayStatus
 import com.habitwork.app.domain.habit.HabitSchedule
 import com.habitwork.app.domain.habit.HabitStatistics
 import com.habitwork.app.domain.habit.ScheduleKind
+import com.habitwork.app.domain.reminder.HabitReminder
 import com.habitwork.app.ui.TimePickerDialog
 import com.habitwork.app.util.DateUtils
 import java.time.DayOfWeek
@@ -79,10 +94,13 @@ fun StreaksScreen(
     var scheduleHabitId by remember { mutableStateOf<Long?>(null) }
     var statsHabitId by remember { mutableStateOf<Long?>(null) }
     var relapseHabitId by remember { mutableStateOf<Long?>(null) }
+    var remindersHabitId by remember { mutableStateOf<Long?>(null) }
+    var pendingReminderSave by remember { mutableStateOf<HabitReminder?>(null) }
     val historyHabit = state.habits.firstOrNull { it.habit.id == historyHabitId }
     val scheduleHabit = state.habits.firstOrNull { it.habit.id == scheduleHabitId }
     val statsHabit = state.habits.firstOrNull { it.habit.id == statsHabitId }
     val relapseHabit = state.habits.firstOrNull { it.habit.id == relapseHabitId }
+    val remindersHabit = state.habits.firstOrNull { it.habit.id == remindersHabitId }
     val context = LocalContext.current
     var showNotificationExplanation by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -96,18 +114,38 @@ fun StreaksScreen(
             .apply()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Top
-        ) {
-            TopAppBar(
-                title = { Text("Streaks", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background,
+                    )
                 )
             )
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) {
+                Text(
+                    text = "Streaks",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Small steps. Strong streaks.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             if (state.isLoading) {
                 Box(
@@ -120,12 +158,38 @@ fun StreaksScreen(
                 EmptyStreaksState(onAddHabit = { showAddDialog = true })
             } else {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(state.habits) { habitWithStreak ->
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Today",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            val routines = state.habits.filter { it.habit.kind == HabitKind.ROUTINE }
+                            val done = routines.count { it.completedToday }
+                            Text(
+                                text = if (routines.isEmpty()) {
+                                    "${state.habits.size} habits"
+                                } else {
+                                    "$done of ${routines.size} routines done"
+                                },
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(state.habits, key = { it.habit.id }) { habitWithStreak ->
                         HabitCard(
                             habit = habitWithStreak,
                             onCheckIn = { date -> viewModel.completeHabitDay(habitWithStreak.habit.id, date) },
@@ -133,6 +197,7 @@ fun StreaksScreen(
                             onShowHistory = { historyHabitId = habitWithStreak.habit.id },
                             onShowSchedule = { scheduleHabitId = habitWithStreak.habit.id },
                             onShowStats = { statsHabitId = habitWithStreak.habit.id },
+                            onShowReminders = { remindersHabitId = habitWithStreak.habit.id },
                             onRelapse = { relapseHabitId = habitWithStreak.habit.id },
                             onRestart = { viewModel.restartStreak(habitWithStreak.habit) },
                             onDelete = { viewModel.deleteHabit(habitWithStreak.habit.id) }
@@ -142,16 +207,23 @@ fun StreaksScreen(
             }
         }
 
-        FloatingActionButton(
+        ExtendedFloatingActionButton(
             onClick = { showAddDialog = true },
             containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = "Add habit"
+            )
+            Text(
+                text = "New habit",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp)
             )
         }
     }
@@ -205,6 +277,32 @@ fun StreaksScreen(
         )
     }
 
+    if (remindersHabit != null) {
+        RemindersDialog(
+            habit = remindersHabit,
+            quietHours = state.quietHours,
+            onDismiss = { remindersHabitId = null },
+            onSaveReminder = { reminder ->
+                val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED &&
+                    !context.getSharedPreferences(NOTIFICATION_PREFS, Context.MODE_PRIVATE)
+                        .getBoolean(NOTIFICATION_ASKED_KEY, false)
+                if (needsPermission) {
+                    pendingReminderSave = reminder
+                    showNotificationExplanation = true
+                } else {
+                    viewModel.saveReminder(reminder)
+                }
+            },
+            onDeleteReminder = { id -> viewModel.deleteReminder(id) },
+            onToggleReminder = { id, enabled -> viewModel.toggleReminder(id, enabled) },
+            onSaveQuietHours = { settings -> viewModel.saveQuietHours(settings) }
+        )
+    }
+
     if (relapseHabit != null) {
         AlertDialog(
             onDismissRequest = { relapseHabitId = null },
@@ -235,6 +333,8 @@ fun StreaksScreen(
         AlertDialog(
             onDismissRequest = {
                 markNotificationAsked()
+                pendingReminderSave?.let { viewModel.saveReminder(it) }
+                pendingReminderSave = null
                 showNotificationExplanation = false
             },
             title = { Text("Allow alarm notifications?") },
@@ -248,6 +348,8 @@ fun StreaksScreen(
                 TextButton(
                     onClick = {
                         markNotificationAsked()
+                        pendingReminderSave?.let { viewModel.saveReminder(it) }
+                        pendingReminderSave = null
                         showNotificationExplanation = false
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
@@ -259,6 +361,8 @@ fun StreaksScreen(
                 TextButton(
                     onClick = {
                         markNotificationAsked()
+                        pendingReminderSave?.let { viewModel.saveReminder(it) }
+                        pendingReminderSave = null
                         showNotificationExplanation = false
                     }
                 ) {
@@ -275,36 +379,54 @@ private const val NOTIFICATION_ASKED_KEY = "notification_permission_asked"
 @Composable
 fun EmptyStreaksState(onAddHabit: () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.LocalFireDepartment,
-                contentDescription = "Streak",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(64.dp)
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f), CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocalFireDepartment,
+                    contentDescription = "Streak",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(46.dp)
+                )
+            }
+            Text(
+                text = "Start your first streak",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
             )
             Text(
-                text = "No habits yet",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Add your first habit to start building streaks",
-                fontSize = 16.sp,
+                text = "Track a habit, check in each day, and watch your consistency grow.",
+                fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Button(
                 onClick = onAddHabit,
-                modifier = Modifier.padding(top = 16.dp)
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                modifier = Modifier.padding(top = 8.dp)
             ) {
-                Text("Add Habit")
+                Icon(Icons.Default.Add, contentDescription = null)
+                Text(
+                    text = "Add habit",
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
             }
         }
     }
@@ -318,6 +440,7 @@ fun HabitCard(
     onShowHistory: () -> Unit,
     onShowSchedule: () -> Unit,
     onShowStats: () -> Unit,
+    onShowReminders: () -> Unit,
     onRelapse: () -> Unit,
     onRestart: () -> Unit,
     onDelete: () -> Unit
@@ -329,38 +452,63 @@ fun HabitCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = habitEntity.name,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (isAbstinence) "Abstinence" else "Routine",
-                        fontSize = 12.sp,
-                        color = streakColor
-                    )
-                }
-
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
-                        .background(streakColor.copy(alpha = 0.2f), CircleShape)
-                        .padding(8.dp)
+                        .size(44.dp)
+                        .background(streakColor.copy(alpha = 0.16f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isAbstinence) Icons.Default.CheckCircle else Icons.Default.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = streakColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = habitEntity.name,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = streakColor.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = if (isAbstinence) "Abstinence" else "Routine",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = streakColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(70.dp)
+                        .background(streakColor.copy(alpha = 0.14f), CircleShape)
+                        .border(1.dp, streakColor.copy(alpha = 0.35f), CircleShape)
+                        .padding(6.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
@@ -369,14 +517,15 @@ fun HabitCard(
                     ) {
                         Text(
                             text = habit.currentStreakDays.toString(),
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = streakColor
                         )
                         Text(
                             text = if (isAbstinence) "days clean" else "day streak",
-                            fontSize = 10.sp,
-                            color = streakColor.copy(alpha = 0.8f),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = streakColor.copy(alpha = 0.9f),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -385,10 +534,48 @@ fun HabitCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                StatItem("Longest", habit.formattedLongestStreak)
-                StatItem("Relapses", habitEntity.relapseCount.toString())
+                HabitMiniStat("Longest", habit.formattedLongestStreak, Modifier.weight(1f))
+                HabitMiniStat("Relapses", habitEntity.relapseCount.toString(), Modifier.weight(1f))
+            }
+
+            if (habit.reminders.isNotEmpty()) {
+                Surface(
+                    onClick = onShowReminders,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Reminders",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = reminderSummary(habit.reminders),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
 
             Row(
@@ -400,84 +587,166 @@ fun HabitCard(
                     if (habitEntity.state == HabitState.RELAPSED) {
                         Button(
                             onClick = onRestart,
-                            colors = ButtonDefaults.buttonColors(containerColor = streakColor),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = streakColor,
+                                contentColor = MaterialTheme.colorScheme.onSecondary
+                            ),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Restart Streak")
+                            Text("Restart streak", fontWeight = FontWeight.Bold)
                         }
                     } else {
                         Button(
                             onClick = onRelapse,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            ),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Relapse")
+                            Text("Log relapse", fontWeight = FontWeight.Bold)
                         }
                     }
                 } else {
                     when {
                         habit.completedToday -> {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Completed today",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = streakColor
-                                )
-                                TextButton(onClick = { onUndo(habit.today) }) {
-                                    Text("Undo")
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = streakColor.copy(alpha = 0.10f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = streakColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "Completed today",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = streakColor,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(start = 8.dp)
+                                    )
+                                    TextButton(onClick = { onUndo(habit.today) }) {
+                                        Text("Undo")
+                                    }
                                 }
                             }
                         }
                         habit.todayScheduled -> {
                             Button(
                                 onClick = { onCheckIn(habit.today) },
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = streakColor),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Check in today")
+                                Text("Check in today", fontWeight = FontWeight.Bold)
                             }
                         }
                         else -> {
-                            Text(
-                                text = "Not scheduled today",
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
                                 modifier = Modifier.weight(1f)
-                            )
+                            ) {
+                                Text(
+                                    text = "Rest day · not scheduled today",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                                )
+                            }
                         }
                     }
                 }
-
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = "Delete habit",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!isAbstinence) {
-                    TextButton(onClick = onShowHistory) {
-                        Text("History")
-                    }
-                    TextButton(onClick = onShowSchedule) {
-                        Text("Schedule")
-                    }
+                    HabitActionLink("History", Icons.Default.History, onShowHistory)
+                    HabitActionLink("Schedule", Icons.Default.DateRange, onShowSchedule)
                 }
-                TextButton(onClick = onShowStats) {
-                    Text("Stats")
-                }
+                HabitActionLink("Reminders", Icons.Default.Notifications, onShowReminders)
+                HabitActionLink("Stats", Icons.Default.BarChart, onShowStats)
             }
         }
     }
 }
+
+@Composable
+private fun HabitMiniStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun HabitActionLink(label: String, icon: ImageVector, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+    }
+}
+
+private fun reminderSummary(reminders: List<HabitReminder>): String =
+    reminders.joinToString(" · ") { reminder ->
+        val off = if (reminder.enabled) "" else " (off)"
+        "${DateUtils.formatTime(reminder.hour, reminder.minute)} " +
+            "${reminderDaysLabel(reminder)} · ${reminderTypeLabel(reminder.type)}$off"
+    }
 
 @Composable
 fun HabitHistoryDialog(
@@ -838,6 +1107,15 @@ fun AddHabitDialog(
                         )
                     }
                 }
+                Text(
+                    text = if (alarmHour != null) {
+                        "A daily urgent alarm will be created. You can add more reminders or change days later."
+                    } else {
+                        "Optional. You can add reminders later."
+                    },
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         },
         confirmButton = {
