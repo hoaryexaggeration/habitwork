@@ -20,3 +20,6 @@ auditreport/
 # Versioned phase APKs and local build state
 dist/
 .build-state/
+
+# Local UI screenshots for review
+screenshots/

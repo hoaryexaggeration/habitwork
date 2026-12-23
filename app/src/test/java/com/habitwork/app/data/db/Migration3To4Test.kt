@@ -61,7 +61,7 @@ class Migration3To4Test {
         V3DatabaseFixture.createPopulated(context, dbName)
         val room = openCurrentDatabase()
         try {
-            assertEquals(4, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
+            assertEquals(5, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
                 it.moveToFirst()
                 it.getInt(0)
             })
@@ -161,7 +161,7 @@ class Migration3To4Test {
         val reopened = openCurrentDatabase()
         try {
             assertEquals(3, reopened.taskDao().allTasksSnapshot().size)
-            assertEquals(4, reopened.openHelper.readableDatabase.query("PRAGMA user_version").use {
+            assertEquals(5, reopened.openHelper.readableDatabase.query("PRAGMA user_version").use {
                 it.moveToFirst()
                 it.getInt(0)
             })

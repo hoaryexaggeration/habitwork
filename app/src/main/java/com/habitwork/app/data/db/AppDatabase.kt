@@ -24,8 +24,9 @@ import androidx.room.TypeConverters
         TaskListEntity::class,
         TaskSubtaskEntity::class,
         TaskEventEntity::class,
+        CalendarEventEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -36,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun contactDao(): ContactDao
     abstract fun habitHistoryDao(): HabitHistoryDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun calendarDao(): CalendarDao
 
     companion object {
         const val NAME = "habitwork.db"

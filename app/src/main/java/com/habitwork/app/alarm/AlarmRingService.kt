@@ -197,14 +197,7 @@ class AlarmRingService : Service() {
         stopVibration()
         val pattern = VibrationPatterns.pattern(preset) ?: return
         val vibrator = vibrator()
-        vibrator?.let {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                it.vibrate(VibrationEffect.createWaveform(pattern, 0))
-            } else {
-                @Suppress("DEPRECATION")
-                it.vibrate(pattern, 0)
-            }
-        }
+        vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
     }
 
     private fun vibrator(): Vibrator? {

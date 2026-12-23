@@ -15,6 +15,7 @@ object TaskRecurrenceCalculator {
         currentDayKey: String,
         kind: TaskRecurrenceKind,
         intervalDays: Int = 1,
+        weekdays: Set<java.time.DayOfWeek> = emptySet(),
     ): String? {
         if (kind == TaskRecurrenceKind.NONE) return null
         val current = LocalDate.parse(currentDayKey, TimeProvider.DAY_FORMATTER)
@@ -30,6 +31,16 @@ object TaskRecurrenceCalculator {
                 val targetMonth = current.plusMonths(1)
                 val day = minOf(current.dayOfMonth, targetMonth.lengthOfMonth())
                 targetMonth.withDayOfMonth(day)
+            }
+            TaskRecurrenceKind.WEEKLY -> {
+                require(weekdays.isNotEmpty()) { "Weekdays must not be empty" }
+                var candidate = current.plusDays(1)
+                var guard = 0
+                while (candidate.dayOfWeek !in weekdays && guard < 8) {
+                    candidate = candidate.plusDays(1)
+                    guard++
+                }
+                candidate
             }
         }
         return next.format(TimeProvider.DAY_FORMATTER)

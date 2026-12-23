@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -29,6 +30,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.habitwork.app.calendar.ui.CalendarScreen
 import com.habitwork.app.contacts.ui.ContactsScreen
 import com.habitwork.app.planner.ui.PlannerScreen
 import com.habitwork.app.review.ui.ReviewScreen
@@ -54,6 +56,7 @@ class MainActivity : ComponentActivity() {
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     STREAKS("streaks", "Streaks", Icons.Default.LocalFireDepartment),
     PLANNER("planner", "Planner", Icons.Default.EventNote),
+    CALENDAR("calendar", "Calendar", Icons.Default.DateRange),
     REVIEW("review", "Review", Icons.Default.Checklist),
     CONTACTS("contacts", "Allies", Icons.Default.Group)
 }
@@ -72,6 +75,7 @@ fun HabitWorkNavHost() {
         ) {
             composable(Tab.STREAKS.route) { StreaksScreen() }
             composable(Tab.PLANNER.route) { PlannerScreen() }
+            composable(Tab.CALENDAR.route) { CalendarScreen() }
             composable(Tab.REVIEW.route) { ReviewScreen() }
             composable(Tab.CONTACTS.route) { ContactsScreen() }
         }

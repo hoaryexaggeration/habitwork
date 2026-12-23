@@ -1,39 +1,42 @@
 package com.habitwork.app.contacts.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +44,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,28 +56,84 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.data.db.AccountabilityContactEntity
 import com.habitwork.app.ui.TimePickerDialog
+import com.habitwork.app.ui.components.DuolingoButton
 import com.habitwork.app.util.DateUtils
+
+private val AlliesPink = Color(0xFFFF5C8A)
+private val AlliesPurple = Color(0xFFA77BFF)
+private val AlliesGreen = Color(0xFF22C55E)
+private val AlliesOrange = Color(0xFFFF9F1C)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactsScreen(
+    onBack: (() -> Unit)? = null,
+    openAddOnStart: Boolean = false,
     viewModel: ContactsViewModel = viewModel(factory = ContactsViewModel.Factory)
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by remember { mutableStateOf(openAddOnStart) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Top
-        ) {
-            TopAppBar(
-                title = { Text("Allies", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF3A1F3D),
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background,
+                    )
                 )
             )
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(
+                        start = if (onBack != null) 8.dp else 20.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = 12.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Allies",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "Your support circle",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (!state.isLoading && state.contacts.isNotEmpty()) {
+                    DuolingoButton(
+                        text = "Add ally",
+                        onClick = { showAddDialog = true },
+                        leadingIcon = Icons.Default.PersonAdd,
+                        containerColor = AlliesPink,
+                        horizontalPadding = 12.dp,
+                        verticalPadding = 8.dp,
+                    )
+                }
+            }
 
             if (state.isLoading) {
                 Box(
@@ -84,12 +146,11 @@ fun ContactsScreen(
                 EmptyContactsState(onAddContact = { showAddDialog = true })
             } else {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(state.contacts) { contact ->
+                    items(state.contacts, key = { it.id }) { contact ->
                         ContactCard(
                             contact = contact,
                             onToggleDaily = { viewModel.toggleDaily(contact) },
@@ -98,19 +159,6 @@ fun ContactsScreen(
                     }
                 }
             }
-        }
-
-        FloatingActionButton(
-            onClick = { showAddDialog = true },
-            containerColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.PersonAdd,
-                contentDescription = "Add ally"
-            )
         }
     }
 
@@ -127,37 +175,53 @@ fun ContactsScreen(
 @Composable
 fun EmptyContactsState(onAddContact: () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Group,
-                contentDescription = "Allies",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(64.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(AlliesPurple, AlliesPink))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Group,
+                    contentDescription = "Allies",
+                    tint = Color.White,
+                    modifier = Modifier.size(46.dp)
+                )
+            }
             Text(
                 text = "No allies yet",
                 fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
             )
             Text(
-                text = "Add someone to keep you accountable",
-                fontSize = 16.sp,
+                text = "Add someone you trust to keep you accountable. " +
+                    "Allies are local reminders; HabitWork does not send messages for you.",
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-            Button(
+            DuolingoButton(
+                text = "Add ally",
                 onClick = onAddContact,
-                modifier = Modifier.padding(top = 16.dp)
-            ) {
-                Text("Add Ally")
-            }
+                leadingIcon = Icons.Default.PersonAdd,
+                containerColor = AlliesPink,
+                horizontalPadding = 24.dp,
+                verticalPadding = 14.dp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
@@ -168,11 +232,20 @@ fun ContactCard(
     onToggleDaily: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val accent = if (contact.sendDaily) AlliesGreen else MaterialTheme.colorScheme.onSurfaceVariant
+    val initial = contact.name.trim().take(1).uppercase().ifEmpty { "A" }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (contact.sendDaily) AlliesGreen.copy(alpha = 0.4f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+        ),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -180,19 +253,33 @@ fun ContactCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(AlliesPurple, AlliesPink))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = initial,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = contact.name,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = contact.phone,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -200,35 +287,63 @@ fun ContactCard(
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = "Delete ally",
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
             }
 
-            Text(
-                text = "\"${contact.message}\"",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontStyle = FontStyle.Italic
-            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            ) {
+                Text(
+                    text = "\"${contact.message}\"",
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontStyle = FontStyle.Italic,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = if (contact.sendDaily) {
-                        "Daily check-in at ${DateUtils.formatTime(contact.dailyHour, contact.dailyMinute)}"
-                    } else {
-                        "Daily check-in off"
-                    },
-                    fontSize = 14.sp,
-                    color = if (contact.sendDaily) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(accent.copy(alpha = 0.16f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (contact.sendDaily) Icons.Default.Notifications
+                        else Icons.Default.NotificationsOff,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (contact.sendDaily) "Daily check-in" else "Daily check-in off",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = if (contact.sendDaily) {
+                            "At ${DateUtils.formatTime(contact.dailyHour, contact.dailyMinute)}"
+                        } else {
+                            "Turn on for a daily reminder"
+                        },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 Switch(
                     checked = contact.sendDaily,
@@ -260,35 +375,38 @@ fun AddContactDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Ally") },
+        title = { Text("Add Ally", fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                TextField(
+                OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Name") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                TextField(
+                OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
                     label = { Text("Phone number") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                TextField(
+                OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
                     label = { Text("Check-in message") },
                     placeholder = { Text("Hey, how's your streak going?") },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -296,7 +414,12 @@ fun AddContactDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Daily check-in: ", fontSize = 16.sp)
+                    Text(
+                        text = "Daily check-in",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
                     Switch(
                         checked = sendDaily,
                         onCheckedChange = { sendDaily = it },
@@ -310,19 +433,36 @@ fun AddContactDialog(
                 if (sendDaily) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Time: ", fontSize = 16.sp)
-                        Button(
+                        Text(
+                            text = "Time",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Surface(
                             onClick = { showTimePicker = true },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
+                            shape = RoundedCornerShape(12.dp),
+                            color = AlliesOrange.copy(alpha = 0.18f),
                         ) {
-                            Text(DateUtils.formatTime(dailyHour, dailyMinute))
+                            Text(
+                                text = DateUtils.formatTime(dailyHour, dailyMinute),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AlliesOrange,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }
+
+                Text(
+                    text = "Allies stay on this phone. HabitWork does not send messages for you.",
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {
@@ -333,7 +473,7 @@ fun AddContactDialog(
                 },
                 enabled = name.isNotBlank() && phone.isNotBlank()
             ) {
-                Text("Save")
+                Text("Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

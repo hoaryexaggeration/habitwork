@@ -3,6 +3,7 @@ package com.habitwork.app.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.habitwork.app.AppContainer
 import com.habitwork.app.HabitWorkApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,12 @@ class BootReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_EXACT_ALARM_PERMISSION_CHANGED =
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
+
+        suspend fun rescheduleAll(container: AppContainer) {
+            container.reminderScheduler.rescheduleAll()
+            container.taskReminderScheduler.rescheduleAll()
+            container.calendarReminderScheduler.rescheduleAll()
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -33,8 +40,7 @@ class BootReceiver : BroadcastReceiver() {
         val app = context.applicationContext as HabitWorkApp
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                app.container.reminderScheduler.rescheduleAll()
-                app.container.taskReminderScheduler.rescheduleAll()
+                rescheduleAll(app.container)
             } finally {
                 pendingResult.finish()
             }

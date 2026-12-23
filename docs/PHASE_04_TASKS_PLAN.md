@@ -74,3 +74,25 @@ Chosen defaults:
 - Update `docs/DEVELOPMENT_STATUS.md`.
 - Create `auditreport/PHASE_04_IMPLEMENTATION_AUDIT.md` and update `auditreport/README.md`.
 - Phone alarm concurrency matrix and UI visual review are manual and will be marked NOT RUN until the owner reports results.
+
+### 04F — UI fixes from phone screenshot review (v4.03)
+
+Owner sent 7 screenshots of v4.02. Phase 05 is paused and its uncommitted work is stashed. This slice is on `phase-04-tasks` and does not mix Phase 05 code.
+
+Planned fixes:
+1. **Streaks action row fits all labels.** Replace the horizontally scrolling row of action links with equal-width icon-over-label buttons. `History`, `Schedule`, `Reminders` and `Stats` stay visible without a hidden scroll. Abstinence cards keep two links in the same style.
+2. **New habit no longer covers card actions.** Move `New habit` from the wide floating button to a button in the Streaks header row. Remove the floating button. Reduce list bottom padding to 24 dp.
+3. **Task card details are consistent.** Remove the red `Overdue` text from the title row. Put the overdue marker with the date in the details row: `Overdue · Yesterday` in error color when the task is pending and overdue. Show the reminder line only for pending tasks, because skip and complete cancel the reminder.
+4. **Streaks statistics grammar.** Use `1 day` for one day and `N days` for other values in current streak, longest streak, next milestone and milestone lines.
+5. **Reminder box summary is compact.** Show `1 reminder · HH:mm` or `N reminders · HH:mm, HH:mm` for enabled reminders, add `· M off` when some are disabled, and `All off · HH:mm` when all are disabled. Reminder detail stays in the Reminders dialog.
+6. **Clearer Filter label.** Use `All tasks` instead of `All` for the scope part of the Filter label, for example `Filter: All tasks · Inbox`. The menu item stays `All`.
+
+Not changed:
+- No schema, migration, permission or notification change.
+- Task, habit, alarm and reminder behavior stay the same.
+
+Verification:
+- Run the full JVM test suite.
+- Run `./build.sh` to produce `dist/phase-04/habitwork-v4.03.apk`.
+- Update `docs/DEVELOPMENT_STATUS.md` and the Phase 04 audit.
+- Owner phone review of the new APK is manual and marked NOT RUN until reported.

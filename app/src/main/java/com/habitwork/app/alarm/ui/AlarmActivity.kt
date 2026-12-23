@@ -331,6 +331,7 @@ class AlarmViewModel(
     app: HabitWorkApp,
 ) : ViewModel() {
     private val container = app.container
+    @Suppress("StaticFieldLeak")
     private val appContext = app.applicationContext
 
     suspend fun load(reminderId: Long): AlarmUiData? {

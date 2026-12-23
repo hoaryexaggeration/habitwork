@@ -1,5 +1,6 @@
 package com.habitwork.app.planner.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,9 +45,14 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -57,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +80,11 @@ import com.habitwork.app.data.db.TaskSubtaskEntity
 import com.habitwork.app.domain.task.TaskEventType
 import com.habitwork.app.domain.task.TaskPriority
 import com.habitwork.app.domain.task.TaskRecurrenceKind
+import com.habitwork.app.domain.habit.WeekdayCodec
+import java.time.DayOfWeek
 import com.habitwork.app.ui.TimePickerDialog
+import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.components.pressBounce
 import com.habitwork.app.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,6 +94,7 @@ fun PlannerScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val historyEvents by viewModel.historyEvents.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     var showTaskEditor by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
     var showListsDialog by remember { mutableStateOf(false) }
@@ -89,18 +102,59 @@ fun PlannerScreen(
     var subtaskTask by remember { mutableStateOf<TaskEntity?>(null) }
     var historyTask by remember { mutableStateOf<TaskEntity?>(null) }
     var deferTask by remember { mutableStateOf<TaskEntity?>(null) }
+    var showSortMenu by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    LaunchedEffect(state.lastDeletedTask) {
+        if (state.lastDeletedTask != null) {
+            val result = snackbarHostState.showSnackbar(
+                message = "Task deleted",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.undoDelete()
+            } else {
+                viewModel.clearUndo()
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF1B2A4A),
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background,
+                    )
+                )
+            )
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
-                title = { Text("Planner", fontWeight = FontWeight.Bold) },
+                title = {
+                    Column {
+                        Text(
+                            text = "Planner",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = "Capture, plan, finish",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
                 actions = {
                     TextButton(onClick = { showListsDialog = true }) {
                         Text("Lists")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = Color.Transparent,
                     titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
@@ -113,8 +167,19 @@ fun PlannerScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box {
-                    TextButton(onClick = { showFilterMenu = true }) {
-                        Text("Filter: ${filterButtonLabel(state)} \u25BE")
+                    Surface(
+                        onClick = { showFilterMenu = true },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                    ) {
+                        Text(
+                            text = "Filter: ${filterButtonLabel(state)} \u25BE",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
                     }
                     DropdownMenu(
                         expanded = showFilterMenu,
@@ -179,6 +244,53 @@ fun PlannerScreen(
                 }
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextField(
+                    value = state.searchQuery,
+                    onValueChange = { viewModel.setSearchQuery(it) },
+                    placeholder = { Text("Search tasks") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                Box {
+                    Surface(
+                        onClick = { showSortMenu = true },
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                    ) {
+                        Text(
+                            text = "Sort: ${state.sortOption.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }} \u25BE",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false }
+                    ) {
+                        TaskSortOption.values().forEach { option ->
+                            FilterMenuItem(
+                                label = option.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() },
+                                selected = state.sortOption == option,
+                            ) {
+                                viewModel.setSortOption(option)
+                                showSortMenu = false
+                            }
+                        }
+                    }
+                }
+            }
+
             when {
                 state.isLoading -> {
                     Box(
@@ -230,6 +342,7 @@ fun PlannerScreen(
                                     onDefer = { deferTask = task },
                                     onArchive = { viewModel.archiveTask(task, !task.archived) },
                                     onHistory = { historyTask = task },
+                                    onDuplicate = { viewModel.duplicateTask(task) },
                                     onDelete = { viewModel.deleteTask(task.id) }
                                 )
                             }
@@ -244,6 +357,7 @@ fun PlannerScreen(
                 editingTask = null
                 showTaskEditor = true
             },
+            shape = RoundedCornerShape(18.dp),
             containerColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -254,6 +368,11 @@ fun PlannerScreen(
                 contentDescription = "Add task"
             )
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 
     if (showTaskEditor) {
@@ -335,7 +454,7 @@ private fun buildPlannerSections(state: PlannerState): List<PlannerTaskSection> 
 
 private fun filterButtonLabel(state: PlannerState): String {
     val scopeLabel = when (state.scope) {
-        PlannerScope.ALL -> "All"
+        PlannerScope.ALL -> "All tasks"
         PlannerScope.OVERDUE -> "Overdue"
         PlannerScope.ARCHIVED -> "Archived"
         PlannerScope.DAY -> {
@@ -476,12 +595,12 @@ fun EmptyPlannerState(dayKey: String, scope: PlannerScope, onAddTask: () -> Unit
                 textAlign = TextAlign.Center
             )
             if (scope != PlannerScope.ARCHIVED) {
-                Button(
+                DuolingoButton(
+                    text = "Add Task",
                     onClick = onAddTask,
-                    modifier = Modifier.padding(top = 8.dp)
-                ) {
-                    Text("Add Task")
-                }
+                    leadingIcon = Icons.Default.Add,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
     }
@@ -500,6 +619,7 @@ fun TaskCard(
     onDefer: () -> Unit,
     onArchive: () -> Unit,
     onHistory: () -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val isDone = task.status == TaskStatus.DONE
@@ -512,11 +632,15 @@ fun TaskCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)
+            containerColor = if (isDone) MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
             else if (isSkipped) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
-            else MaterialTheme.colorScheme.surfaceVariant
+            else MaterialTheme.colorScheme.surfaceContainerHigh
         ),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+        ),
     ) {
         Row(
             modifier = Modifier
@@ -524,7 +648,12 @@ fun TaskCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.Top
         ) {
-            IconButton(onClick = onToggle) {
+            val toggleInteractionSource = remember { MutableInteractionSource() }
+            IconButton(
+                onClick = onToggle,
+                interactionSource = toggleInteractionSource,
+                modifier = Modifier.pressBounce(toggleInteractionSource),
+            ) {
                 Box(
                     modifier = Modifier
                         .size(24.dp)
@@ -580,14 +709,6 @@ fun TaskCard(
                         else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
-                    if (isOverdue) {
-                        Text(
-                            text = "Overdue",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
                 }
 
                 if (task.notes.isNotBlank()) {
@@ -617,11 +738,17 @@ fun TaskCard(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    if (showDate) {
+                    if (showDate || isOverdue) {
                         Text(
-                            text = taskDateLabel(task.dayKey),
+                            text = if (isOverdue) {
+                                "Overdue · ${taskDateLabel(task.dayKey)}"
+                            } else {
+                                taskDateLabel(task.dayKey)
+                            },
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isOverdue) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     val hour = task.hour
@@ -651,7 +778,7 @@ fun TaskCard(
                     )
                 }
 
-                if (task.reminderHour != null && task.reminderMinute != null) {
+                if (isPending && task.reminderHour != null && task.reminderMinute != null) {
                     Text(
                         text = "Reminder ${DateUtils.formatTime(task.reminderHour, task.reminderMinute)}",
                         fontSize = 11.sp,
@@ -744,6 +871,13 @@ fun TaskCard(
                             }
                         )
                         DropdownMenuItem(
+                            text = { Text("Duplicate") },
+                            onClick = {
+                                showMenu = false
+                                onDuplicate()
+                            }
+                        )
+                        DropdownMenuItem(
                             text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                             onClick = {
                                 showMenu = false
@@ -787,6 +921,9 @@ fun TaskEditorDialog(
     }
     var intervalText by remember(initialTask?.id) {
         mutableStateOf((initialTask?.recurrenceIntervalDays ?: 1).toString())
+    }
+    var selectedWeekdays by remember(initialTask?.id) {
+        mutableStateOf(WeekdayCodec.decode(initialTask?.recurrenceWeekdays ?: ""))
     }
     var subtasksText by remember { mutableStateOf("") }
     var timePickerFor by remember { mutableStateOf<String?>(null) }
@@ -934,6 +1071,27 @@ fun TaskEditorDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                if (recurrenceKind == TaskRecurrenceKind.WEEKLY) {
+                    Text("Weekdays", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DayOfWeek.values().forEach { day ->
+                            FilterChip(
+                                selected = day in selectedWeekdays,
+                                onClick = {
+                                    selectedWeekdays = if (day in selectedWeekdays) {
+                                        selectedWeekdays - day
+                                    } else {
+                                        selectedWeekdays + day
+                                    }
+                                },
+                                label = { Text(day.name.take(3)) }
+                            )
+                        }
+                    }
+                }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -988,6 +1146,8 @@ fun TaskEditorDialog(
                         cleanStartDay != null && parsedStart == null -> "Start date must be yyyy-MM-dd"
                         recurrenceKind == TaskRecurrenceKind.EVERY_N_DAYS && interval !in 1..365 ->
                             "Interval must be 1 to 365 days"
+                        recurrenceKind == TaskRecurrenceKind.WEEKLY && selectedWeekdays.isEmpty() ->
+                            "Select at least one weekday"
                         else -> null
                     }
                     if (validationError != null) {
@@ -1013,6 +1173,7 @@ fun TaskEditorDialog(
                             reminderMinute = reminderMinute,
                             recurrenceKind = recurrenceKind,
                             recurrenceIntervalDays = interval,
+                            recurrenceWeekdays = if (recurrenceKind == TaskRecurrenceKind.WEEKLY) WeekdayCodec.encode(selectedWeekdays) else "",
                         )
                         val newSubtasks = if (initialTask == null) {
                             subtasksText.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -1323,6 +1484,10 @@ private fun recurrenceLabel(task: TaskEntity): String? = when (task.recurrenceKi
     TaskRecurrenceKind.WEEKDAYS -> "Repeats weekdays"
     TaskRecurrenceKind.EVERY_N_DAYS -> "Repeats every ${task.recurrenceIntervalDays} days"
     TaskRecurrenceKind.MONTHLY -> "Repeats monthly"
+    TaskRecurrenceKind.WEEKLY -> {
+        val days = WeekdayCodec.decode(task.recurrenceWeekdays)
+        if (days.isEmpty()) "Repeats weekly" else "Repeats weekly on ${days.sortedBy { it.value }.joinToString(", ") { it.name.take(3) }}"
+    }
 }
 
 private fun recurrenceLabel(kind: TaskRecurrenceKind): String = when (kind) {
@@ -1331,6 +1496,7 @@ private fun recurrenceLabel(kind: TaskRecurrenceKind): String = when (kind) {
     TaskRecurrenceKind.WEEKDAYS -> "Weekdays"
     TaskRecurrenceKind.EVERY_N_DAYS -> "Every N days"
     TaskRecurrenceKind.MONTHLY -> "Monthly"
+    TaskRecurrenceKind.WEEKLY -> "Weekly"
 }
 
 private fun eventLabel(type: TaskEventType): String = when (type) {

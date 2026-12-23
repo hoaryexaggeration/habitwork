@@ -89,7 +89,7 @@ class Migration2To3Test {
         val room = openCurrentDatabase()
         try {
             assertEquals(
-                4,
+                5,
                 room.openHelper.readableDatabase.query("PRAGMA user_version").use {
                     it.moveToFirst()
                     it.getInt(0)
@@ -131,7 +131,7 @@ class Migration2To3Test {
         val reopened = openCurrentDatabase()
         try {
             assertEquals(2, reopened.reminderDao().allSnapshot().size)
-            assertEquals(4, reopened.openHelper.readableDatabase.query("PRAGMA user_version").use {
+            assertEquals(5, reopened.openHelper.readableDatabase.query("PRAGMA user_version").use {
                 it.moveToFirst()
                 it.getInt(0)
             })

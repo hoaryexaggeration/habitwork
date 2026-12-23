@@ -10,6 +10,7 @@ import com.habitwork.app.domain.repository.TaskRepository
 import com.habitwork.app.domain.task.TaskEventType
 import com.habitwork.app.domain.task.TaskRecurrenceCalculator
 import com.habitwork.app.domain.task.TaskRecurrenceKind
+import com.habitwork.app.domain.habit.WeekdayCodec
 import com.habitwork.app.domain.task.TaskReminderScheduler
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -51,10 +52,16 @@ private fun normalizeTask(task: TaskEntity): TaskEntity {
     } else {
         task.recurrenceSeriesId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
     }
+    if (task.recurrenceKind == TaskRecurrenceKind.WEEKLY) {
+        val decoded = WeekdayCodec.decode(task.recurrenceWeekdays)
+        require(decoded.isNotEmpty()) { "Weekdays must not be empty" }
+    }
+    val normalizedWeekdays = task.recurrenceWeekdays.trim()
     return task.copy(
         title = task.title.trim(),
         notes = task.notes.trim(),
         tags = normalizeTags(task.tags),
+        recurrenceWeekdays = normalizedWeekdays,
         recurrenceSeriesId = seriesId,
     )
 }
@@ -98,6 +105,7 @@ private suspend fun createNextOccurrenceIfNeeded(
         currentDayKey = source.dayKey,
         kind = source.recurrenceKind,
         intervalDays = source.recurrenceIntervalDays,
+        weekdays = WeekdayCodec.decode(source.recurrenceWeekdays),
     ) ?: return null
     val seriesId = source.recurrenceSeriesId
         ?: UUID.randomUUID().toString()

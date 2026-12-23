@@ -246,5 +246,50 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    /**
+     * Version 4 to version 5: add the calendar_events table and task link
+     * index. Old tables and rows stay unchanged. No rows are added.
+     */
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `calendar_events` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`notes` TEXT NOT NULL, " +
+                    "`location` TEXT NOT NULL, " +
+                    "`eventType` TEXT NOT NULL, " +
+                    "`startDayKey` TEXT NOT NULL, " +
+                    "`startHour` INTEGER, " +
+                    "`startMinute` INTEGER, " +
+                    "`endDayKey` TEXT NOT NULL, " +
+                    "`endHour` INTEGER, " +
+                    "`endMinute` INTEGER, " +
+                    "`allDay` INTEGER NOT NULL, " +
+                    "`timezoneId` TEXT NOT NULL, " +
+                    "`taskId` INTEGER, " +
+                    "`recurrenceKind` TEXT NOT NULL, " +
+                    "`recurrenceIntervalDays` INTEGER NOT NULL, " +
+                    "`recurrenceWeekdays` TEXT NOT NULL, " +
+                    "`recurrenceUntilDayKey` TEXT, " +
+                    "`recurrenceSeriesId` TEXT, " +
+                    "`reminderMinutesBefore` INTEGER, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                    "`updatedAtEpochMillis` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_calendar_events_taskId` " +
+                    "ON `calendar_events` (`taskId`)"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+    )
 }

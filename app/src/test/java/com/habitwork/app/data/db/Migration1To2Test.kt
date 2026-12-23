@@ -132,7 +132,7 @@ class Migration1To2Test {
         try {
             assertEquals(2, roomScheduleCount(reopened))
             assertEquals(
-                4,
+                5,
                 reopened.openHelper.readableDatabase.query("PRAGMA user_version").use {
                     it.moveToFirst()
                     it.getInt(0)

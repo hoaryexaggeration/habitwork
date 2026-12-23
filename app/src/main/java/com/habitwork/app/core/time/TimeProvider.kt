@@ -17,7 +17,7 @@ interface TimeProvider {
 
     fun nowMillis(): Long = nowInstant().toEpochMilli()
 
-    fun today(): LocalDate = LocalDate.ofInstant(nowInstant(), zoneId())
+    fun today(): LocalDate = nowInstant().atZone(zoneId()).toLocalDate()
 
     fun nowLocalDateTime(): LocalDateTime = LocalDateTime.ofInstant(nowInstant(), zoneId())
 

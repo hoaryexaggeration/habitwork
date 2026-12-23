@@ -1,6 +1,7 @@
 package com.habitwork.app
 
 import android.content.Context
+import com.habitwork.app.alarm.AndroidCalendarReminderScheduler
 import com.habitwork.app.alarm.AndroidReminderScheduler
 import com.habitwork.app.alarm.AndroidTaskReminderScheduler
 import com.habitwork.app.core.time.AppClock
@@ -11,17 +12,23 @@ import com.habitwork.app.data.repository.HabitHistoryRepository as RoomHabitHist
 import com.habitwork.app.data.repository.HabitRepository as RoomHabitRepository
 import com.habitwork.app.data.repository.ReminderRepository as RoomReminderRepository
 import com.habitwork.app.data.repository.ReviewRepository as RoomReviewRepository
+import com.habitwork.app.data.repository.RoomCalendarRepository
 import com.habitwork.app.data.repository.SharedPreferencesReminderSettingsRepository
 import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
+import com.habitwork.app.domain.calendar.CalendarReminderScheduler
 import com.habitwork.app.domain.reminder.ReminderScheduler
 import com.habitwork.app.domain.reminder.ReminderSettingsRepository
-import com.habitwork.app.domain.task.TaskReminderScheduler
+import com.habitwork.app.domain.repository.CalendarRepository
 import com.habitwork.app.domain.repository.ContactRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
 import com.habitwork.app.domain.repository.ReminderRepository
 import com.habitwork.app.domain.repository.ReviewRepository
 import com.habitwork.app.domain.repository.TaskRepository
+import com.habitwork.app.domain.task.TaskReminderScheduler
+import com.habitwork.app.domain.usecase.calendar.CreateCalendarEventUseCase
+import com.habitwork.app.domain.usecase.calendar.DeleteCalendarEventUseCase
+import com.habitwork.app.domain.usecase.calendar.UpdateCalendarEventUseCase
 import com.habitwork.app.domain.usecase.habit.AddHabitUseCase
 import com.habitwork.app.domain.usecase.habit.CompleteHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.DeleteHabitUseCase
@@ -65,6 +72,7 @@ class AppContainer(
     val reminderSettingsRepository: ReminderSettingsRepository =
         SharedPreferencesReminderSettingsRepository(appContext)
     val taskRepository: TaskRepository = RoomTaskRepository(database)
+    val calendarRepository: CalendarRepository = RoomCalendarRepository(database)
     val reviewRepository: ReviewRepository = RoomReviewRepository(database)
     val contactRepository: ContactRepository = RoomContactRepository(database)
 
@@ -77,6 +85,11 @@ class AppContainer(
     val taskReminderScheduler: TaskReminderScheduler = AndroidTaskReminderScheduler(
         appContext,
         taskRepository,
+        timeProvider,
+    )
+    val calendarReminderScheduler: CalendarReminderScheduler = AndroidCalendarReminderScheduler(
+        appContext,
+        calendarRepository,
         timeProvider,
     )
 
@@ -134,4 +147,21 @@ class AppContainer(
     val createTaskListUseCase = CreateTaskListUseCase(taskRepository, timeProvider)
     val updateTaskListUseCase = UpdateTaskListUseCase(taskRepository)
     val deleteTaskListUseCase = DeleteTaskListUseCase(taskRepository)
+
+    val createCalendarEventUseCase = CreateCalendarEventUseCase(
+        calendarRepository,
+        taskRepository,
+        calendarReminderScheduler,
+        timeProvider,
+    )
+    val updateCalendarEventUseCase = UpdateCalendarEventUseCase(
+        calendarRepository,
+        taskRepository,
+        calendarReminderScheduler,
+        timeProvider,
+    )
+    val deleteCalendarEventUseCase = DeleteCalendarEventUseCase(
+        calendarRepository,
+        calendarReminderScheduler,
+    )
 }

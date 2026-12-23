@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
 
 enum class PlannerScope { ALL, DAY, OVERDUE, ARCHIVED }
 
+enum class TaskSortOption { DUE_DATE, PRIORITY, TITLE, CREATED }
+
 private data class TaskListFilter(
     val inboxOnly: Boolean = false,
     val listId: Long? = null,
@@ -38,6 +40,10 @@ data class PlannerState(
     val inboxOnly: Boolean = false,
     val selectedListId: Long? = null,
     val isLoading: Boolean = true,
+    val searchQuery: String = "",
+    val sortOption: TaskSortOption = TaskSortOption.DUE_DATE,
+    val lastDeletedTask: TaskEntity? = null,
+    val lastDeletedSubtasks: List<TaskSubtaskEntity> = emptyList(),
 )
 
 class PlannerViewModel(private val container: AppContainer) : ViewModel() {
@@ -46,18 +52,31 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
     private val selectedDay = MutableStateFlow(DateUtils.todayKey())
     private val scope = MutableStateFlow(PlannerScope.ALL)
     private val listFilter = MutableStateFlow(TaskListFilter())
+    private val searchQuery = MutableStateFlow("")
+    private val sortOption = MutableStateFlow(TaskSortOption.DUE_DATE)
+    private data class DeletedTask(val task: TaskEntity, val subtasks: List<TaskSubtaskEntity>)
+    private val lastDeleted = MutableStateFlow<DeletedTask?>(null)
 
-    private val filters = combine(selectedDay, scope, listFilter) { dayKey, currentScope, filter ->
-        Triple(dayKey, currentScope, filter)
+    private val filters = combine(selectedDay, scope, listFilter, searchQuery, sortOption) { dayKey, currentScope, filter, query, sort ->
+        PlannerFilter(dayKey, currentScope, filter, query, sort)
     }
+
+    private data class PlannerFilter(
+        val dayKey: String,
+        val scope: PlannerScope,
+        val filter: TaskListFilter,
+        val searchQuery: String,
+        val sortOption: TaskSortOption,
+    )
 
     val state: StateFlow<PlannerState> = combine(
         repository.observeAllTasks(),
         repository.observeLists(),
         repository.observeAllSubtasks(),
         filters,
-    ) { tasks, lists, subtasks, selection ->
-        val (dayKey, currentScope, filter) = selection
+        lastDeleted,
+    ) { tasks, lists, subtasks, selection, deleted ->
+        val (dayKey, currentScope, filter, query, sort) = selection
         val today = DateUtils.todayKey()
         val todayDate = DateUtils.parseDayKey(today)
         val visible = tasks
@@ -78,21 +97,13 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
                     filter.listId != null -> task.listId == filter.listId
                     else -> true
                 }
-                inScope && inList
-            }
-            .sortedWith(
-                when (currentScope) {
-                    PlannerScope.ARCHIVED ->
-                        compareByDescending<TaskEntity> { it.dayKey }.thenByDescending { it.id }
-                    else -> compareBy<TaskEntity>(
-                        { if (currentScope == PlannerScope.ALL || currentScope == PlannerScope.OVERDUE) it.dayKey else "" },
-                        { it.hour == null },
-                        { it.hour ?: 0 },
-                        { it.minute ?: 0 },
-                        { -it.id },
-                    )
+                val inSearch = if (query.isBlank()) true else {
+                    val haystack = (task.title + " " + task.notes + " " + task.tags).lowercase()
+                    haystack.contains(query.trim().lowercase())
                 }
-            )
+                inScope && inList && inSearch
+            }
+            .sortedWith(taskComparator(currentScope, sort, today))
         PlannerState(
             tasks = visible,
             lists = lists,
@@ -102,6 +113,10 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
             inboxOnly = filter.inboxOnly,
             selectedListId = filter.listId,
             isLoading = false,
+            searchQuery = query,
+            sortOption = sort,
+            lastDeletedTask = deleted?.task,
+            lastDeletedSubtasks = deleted?.subtasks ?: emptyList(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -123,6 +138,14 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setListFilter(inboxOnly: Boolean = false, listId: Long? = null) {
         listFilter.value = TaskListFilter(inboxOnly = inboxOnly, listId = listId)
+    }
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = query
+    }
+
+    fun setSortOption(option: TaskSortOption) {
+        sortOption.value = option
     }
 
     fun saveTask(task: TaskEntity, newSubtasks: List<String> = emptyList()) {
@@ -157,7 +180,36 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun deleteTask(taskId: Long) {
-        viewModelScope.launch { container.deleteTaskUseCase(taskId) }
+        viewModelScope.launch {
+            val task = repository.getTask(taskId) ?: return@launch
+            val subs = repository.getSubtasksForTask(taskId)
+            lastDeleted.value = DeletedTask(task, subs)
+            container.deleteTaskUseCase(taskId)
+        }
+    }
+
+    fun undoDelete() {
+        viewModelScope.launch {
+            val deleted = lastDeleted.value ?: return@launch
+            val task = deleted.task
+            val subs = deleted.subtasks
+            container.createTaskUseCase(
+                task.copy(id = 0, status = TaskStatus.PENDING, archived = false),
+                subs.map { it.title },
+            )
+            lastDeleted.value = null
+        }
+    }
+
+    fun clearUndo() {
+        lastDeleted.value = null
+    }
+
+    fun duplicateTask(task: TaskEntity) {
+        viewModelScope.launch {
+            val copy = task.copy(id = 0, status = TaskStatus.PENDING, archived = false)
+            container.createTaskUseCase(copy)
+        }
     }
 
     fun addSubtask(taskId: Long, title: String) {
@@ -184,6 +236,33 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _historyEvents.value = repository.getEventsForTask(task.id)
         }
+    }
+
+    private fun taskComparator(scope: PlannerScope, sort: TaskSortOption, today: String): Comparator<TaskEntity> {
+        val base = when (sort) {
+            TaskSortOption.PRIORITY -> compareByDescending<TaskEntity> { priorityRank(it.priority) }
+            TaskSortOption.TITLE -> compareBy<TaskEntity> { it.title.lowercase() }
+            TaskSortOption.CREATED -> compareByDescending<TaskEntity> { it.createdAt }
+            TaskSortOption.DUE_DATE -> compareBy<TaskEntity> { it.dayKey }
+        }
+        return if (sort == TaskSortOption.DUE_DATE) {
+            compareBy<TaskEntity>(
+                { it.dayKey },
+                { it.hour == null },
+                { it.hour ?: 0 },
+                { it.minute ?: 0 },
+                { -it.id },
+            )
+        } else {
+            base.thenBy { it.dayKey }.thenBy { it.hour ?: 0 }.thenBy { it.minute ?: 0 }
+        }
+    }
+
+    private fun priorityRank(priority: com.habitwork.app.domain.task.TaskPriority): Int = when (priority) {
+        com.habitwork.app.domain.task.TaskPriority.HIGH -> 3
+        com.habitwork.app.domain.task.TaskPriority.MEDIUM -> 2
+        com.habitwork.app.domain.task.TaskPriority.LOW -> 1
+        com.habitwork.app.domain.task.TaskPriority.NONE -> 0
     }
 
     companion object {
