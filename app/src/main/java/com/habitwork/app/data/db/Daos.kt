@@ -148,6 +148,18 @@ interface ReviewDao {
 
     @Query("SELECT * FROM review_items WHERE dayKey = :dayKey ORDER BY position, id")
     suspend fun itemsForDay(dayKey: String): List<ReviewItemEntity>
+
+    @Query("SELECT * FROM day_reviews ORDER BY dayKey DESC")
+    fun observeAllReviews(): Flow<List<DayReviewEntity>>
+
+    @Query("SELECT * FROM day_reviews WHERE dayKey BETWEEN :fromDayKey AND :toDayKey ORDER BY dayKey ASC")
+    suspend fun reviewsBetween(fromDayKey: String, toDayKey: String): List<DayReviewEntity>
+
+    @Query(
+        "SELECT * FROM review_items WHERE title LIKE :pattern ESCAPE '\\' " +
+            "ORDER BY dayKey DESC, position ASC, id ASC LIMIT :limit"
+    )
+    suspend fun searchItems(pattern: String, limit: Int): List<ReviewItemEntity>
 }
 
 @Dao

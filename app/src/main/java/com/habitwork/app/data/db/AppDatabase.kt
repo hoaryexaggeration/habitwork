@@ -26,8 +26,10 @@ import androidx.room.TypeConverters
         TaskEventEntity::class,
         CalendarEventEntity::class,
         FocusSessionEntity::class,
+        JournalEntryEntity::class,
+        ReviewTemplateEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -40,6 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun calendarDao(): CalendarDao
     abstract fun focusDao(): FocusDao
+    abstract fun journalDao(): JournalDao
 
     companion object {
         const val NAME = "habitwork.db"

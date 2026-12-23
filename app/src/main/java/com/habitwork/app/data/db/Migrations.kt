@@ -342,6 +342,42 @@ object Migrations {
         }
     }
 
+    /**
+     * Version 7 to version 8: add private journal entries and editable review
+     * templates. Old tables and rows stay unchanged. No rows are added here;
+     * default templates are seeded once by the repository.
+     */
+    val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `journal_entries` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`dayKey` TEXT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`body` TEXT NOT NULL, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                    "`updatedAtEpochMillis` INTEGER NOT NULL, " +
+                    "`timezoneId` TEXT NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_journal_entries_dayKey` " +
+                    "ON `journal_entries` (`dayKey`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_journal_entries_createdAtEpochMillis` " +
+                    "ON `journal_entries` (`createdAtEpochMillis`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `review_templates` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`prompts` TEXT NOT NULL, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                    "`updatedAtEpochMillis` INTEGER NOT NULL)"
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -349,5 +385,6 @@ object Migrations {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
+        MIGRATION_7_8,
     )
 }

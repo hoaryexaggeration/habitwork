@@ -1,9 +1,9 @@
 package com.habitwork.app
 
 import android.content.Context
+import com.habitwork.app.alarm.AndroidReminderScheduler
 import com.habitwork.app.alarm.AndroidCalendarReminderScheduler
 import com.habitwork.app.alarm.AndroidFocusTimerScheduler
-import com.habitwork.app.alarm.AndroidReminderScheduler
 import com.habitwork.app.alarm.AndroidTaskReminderScheduler
 import com.habitwork.app.core.time.AppClock
 import com.habitwork.app.core.time.ElapsedRealtimeProvider
@@ -15,38 +15,27 @@ import com.habitwork.app.data.repository.HabitHistoryRepository as RoomHabitHist
 import com.habitwork.app.data.repository.HabitRepository as RoomHabitRepository
 import com.habitwork.app.data.repository.ReminderRepository as RoomReminderRepository
 import com.habitwork.app.data.repository.ReviewRepository as RoomReviewRepository
-import com.habitwork.app.data.repository.RoomCalendarRepository
-import com.habitwork.app.data.repository.RoomFocusRepository
 import com.habitwork.app.data.repository.SharedPreferencesReminderSettingsRepository
 import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
-import com.habitwork.app.domain.calendar.CalendarReminderScheduler
-import com.habitwork.app.domain.focus.FocusTimerScheduler
+import com.habitwork.app.data.repository.RoomCalendarRepository
+import com.habitwork.app.data.repository.RoomFocusRepository
+import com.habitwork.app.data.repository.RoomJournalRepository
+import com.habitwork.app.data.repository.SharedPreferencesJournalSettingsRepository
 import com.habitwork.app.domain.reminder.ReminderScheduler
 import com.habitwork.app.domain.reminder.ReminderSettingsRepository
+import com.habitwork.app.domain.calendar.CalendarReminderScheduler
+import com.habitwork.app.domain.focus.FocusTimerScheduler
+import com.habitwork.app.domain.task.TaskReminderScheduler
 import com.habitwork.app.domain.repository.CalendarRepository
 import com.habitwork.app.domain.repository.ContactRepository
 import com.habitwork.app.domain.repository.FocusRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
+import com.habitwork.app.domain.repository.JournalRepository
+import com.habitwork.app.domain.repository.JournalSettingsRepository
 import com.habitwork.app.domain.repository.ReminderRepository
 import com.habitwork.app.domain.repository.ReviewRepository
 import com.habitwork.app.domain.repository.TaskRepository
-import com.habitwork.app.domain.task.TaskReminderScheduler
-import com.habitwork.app.domain.usecase.calendar.CreateCalendarEventUseCase
-import com.habitwork.app.domain.usecase.calendar.DeleteCalendarEventUseCase
-import com.habitwork.app.domain.usecase.calendar.UpdateCalendarEventUseCase
-import com.habitwork.app.domain.usecase.focus.CancelFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.CheckpointFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.CompleteFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.GetFocusPresetsUseCase
-import com.habitwork.app.domain.usecase.focus.GetFocusStatisticsUseCase
-import com.habitwork.app.domain.usecase.focus.PauseFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.RecoverFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.ResolveFocusPromptUseCase
-import com.habitwork.app.domain.usecase.focus.ResumeFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.SkipFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.StartFocusSessionUseCase
-import com.habitwork.app.domain.usecase.focus.UpdateFocusSessionLinkUseCase
 import com.habitwork.app.domain.usecase.habit.AddHabitUseCase
 import com.habitwork.app.domain.usecase.habit.CompleteHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.DeleteHabitUseCase
@@ -76,6 +65,29 @@ import com.habitwork.app.domain.usecase.task.SkipTaskUseCase
 import com.habitwork.app.domain.usecase.task.ToggleSubtaskUseCase
 import com.habitwork.app.domain.usecase.task.UpdateTaskListUseCase
 import com.habitwork.app.domain.usecase.task.UpdateTaskUseCase
+import com.habitwork.app.domain.usecase.calendar.CreateCalendarEventUseCase
+import com.habitwork.app.domain.usecase.calendar.DeleteCalendarEventUseCase
+import com.habitwork.app.domain.usecase.calendar.UpdateCalendarEventUseCase
+import com.habitwork.app.domain.usecase.focus.CancelFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.CheckpointFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.CompleteFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.GetFocusPresetsUseCase
+import com.habitwork.app.domain.usecase.focus.GetFocusStatisticsUseCase
+import com.habitwork.app.domain.usecase.focus.PauseFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.RecoverFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.ResolveFocusPromptUseCase
+import com.habitwork.app.domain.usecase.focus.ResumeFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.SkipFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.StartFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.UpdateFocusSessionLinkUseCase
+import com.habitwork.app.domain.usecase.journal.AddJournalEntryUseCase
+import com.habitwork.app.domain.usecase.journal.ApplyReviewTemplateUseCase
+import com.habitwork.app.domain.usecase.journal.DeleteJournalEntryUseCase
+import com.habitwork.app.domain.usecase.journal.DeleteReviewTemplateUseCase
+import com.habitwork.app.domain.usecase.journal.EnsureDefaultTemplatesUseCase
+import com.habitwork.app.domain.usecase.journal.SaveReviewTemplateUseCase
+import com.habitwork.app.domain.usecase.journal.SearchJournalHistoryUseCase
+import com.habitwork.app.domain.usecase.journal.UpdateJournalEntryUseCase
 
 class AppContainer(
     context: Context,
@@ -100,6 +112,10 @@ class AppContainer(
         timeProvider,
     )
     val reviewRepository: ReviewRepository = RoomReviewRepository(database)
+    val journalSettingsRepository: JournalSettingsRepository =
+        SharedPreferencesJournalSettingsRepository(appContext)
+    val journalRepository: JournalRepository =
+        RoomJournalRepository(database, journalSettingsRepository, timeProvider)
     val contactRepository: ContactRepository = RoomContactRepository(database)
 
     val reminderScheduler: ReminderScheduler = AndroidReminderScheduler(
@@ -249,4 +265,13 @@ class AppContainer(
     val resolveFocusPromptUseCase = ResolveFocusPromptUseCase(focusRepository)
     val getFocusStatisticsUseCase = GetFocusStatisticsUseCase(focusRepository, timeProvider)
     val getFocusPresetsUseCase = GetFocusPresetsUseCase()
+
+    val addJournalEntryUseCase = AddJournalEntryUseCase(journalRepository, timeProvider)
+    val updateJournalEntryUseCase = UpdateJournalEntryUseCase(journalRepository, timeProvider)
+    val deleteJournalEntryUseCase = DeleteJournalEntryUseCase(journalRepository)
+    val saveReviewTemplateUseCase = SaveReviewTemplateUseCase(journalRepository, timeProvider)
+    val deleteReviewTemplateUseCase = DeleteReviewTemplateUseCase(journalRepository)
+    val applyReviewTemplateUseCase = ApplyReviewTemplateUseCase(reviewRepository, journalRepository)
+    val ensureDefaultTemplatesUseCase = EnsureDefaultTemplatesUseCase(journalRepository)
+    val searchJournalHistoryUseCase = SearchJournalHistoryUseCase(journalRepository, reviewRepository)
 }

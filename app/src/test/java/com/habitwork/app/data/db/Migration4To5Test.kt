@@ -87,7 +87,7 @@ class Migration4To5Test {
         V4DatabaseFixture.createPopulated(context, dbName)
         val room = openCurrentDatabase()
         try {
-            assertEquals(7, version(room))
+            assertEquals(8, version(room))
 
             assertEquals(3, room.habitDao().allSnapshot().size)
             assertEquals(2, room.reminderDao().allSnapshot().size)
@@ -157,7 +157,7 @@ class Migration4To5Test {
         }
         val reopened = openCurrentDatabase()
         try {
-            assertEquals(7, version(reopened))
+            assertEquals(8, version(reopened))
             assertEquals(3, reopened.taskDao().allTasksSnapshot().size)
             assertEquals(1, reopened.calendarDao().allSnapshot().size)
         } finally {

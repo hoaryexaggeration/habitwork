@@ -31,6 +31,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.habitwork.app.analytics.ui.AnalyticsScreen
 import com.habitwork.app.calendar.ui.CalendarScreen
 import com.habitwork.app.contacts.ui.ContactsScreen
 import com.habitwork.app.focus.ui.FocusScreen
@@ -66,6 +67,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     REVIEW("review", "Review", Icons.Default.Checklist)
 }
 
+const val ANALYTICS_ROUTE = "analytics"
 const val STREAKS_ROUTE = "streaks"
 const val PROFILE_ROUTE = "profile"
 const val ALLIES_ROUTE = "allies"
@@ -104,7 +106,13 @@ fun HabitWorkNavHost() {
                     },
                     onOpenPlanner = { navigateToTab(Tab.PLANNER) },
                     onOpenCalendar = { navigateToTab(Tab.CALENDAR) },
+                    onOpenAnalytics = {
+                        navController.navigate(ANALYTICS_ROUTE) { launchSingleTop = true }
+                    },
                 )
+            }
+            composable(ANALYTICS_ROUTE) {
+                AnalyticsScreen(onBack = { navController.popBackStack() })
             }
             composable(Tab.PLANNER.route) { PlannerScreen() }
             composable(Tab.CALENDAR.route) { CalendarScreen() }
@@ -121,6 +129,9 @@ fun HabitWorkNavHost() {
                     },
                     onManageAllies = {
                         navController.navigate("$ALLIES_ROUTE?add=false") { launchSingleTop = true }
+                    },
+                    onOpenAnalytics = {
+                        navController.navigate(ANALYTICS_ROUTE) { launchSingleTop = true }
                     },
                 )
             }
