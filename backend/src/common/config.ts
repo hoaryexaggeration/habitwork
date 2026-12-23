@@ -1,0 +1,30 @@
+import { randomBytes } from 'crypto';
+
+let cachedDevSecret: string | null = null;
+
+export function jwtSecret(): string {
+  const fromEnv = process.env.JWT_SECRET;
+  if (fromEnv && fromEnv.length >= 16) return fromEnv;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET must be set to a long random value in production.');
+  }
+  if (!cachedDevSecret) {
+    cachedDevSecret = randomBytes(48).toString('hex');
+  }
+  return cachedDevSecret;
+}
+
+export function rateLimits() {
+  const num = (name: string, fallback: number) => {
+    const v = Number(process.env[name]);
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  };
+  return {
+    authPerMinute: num('RATE_LIMIT_AUTH_PER_MINUTE', 10),
+    socialPerMinute: num('RATE_LIMIT_SOCIAL_PER_MINUTE', 30),
+    defaultPerMinute: num('RATE_LIMIT_DEFAULT_PER_MINUTE', 120),
+  };
+}
+
+export const ACCESS_TOKEN_TTL = '15m';
+export const REFRESH_TOKEN_DAYS = 30;

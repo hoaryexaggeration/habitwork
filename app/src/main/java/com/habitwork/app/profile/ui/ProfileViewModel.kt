@@ -24,6 +24,7 @@ import com.habitwork.app.domain.repository.ContactRepository
 import com.habitwork.app.domain.repository.FocusRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
+import com.habitwork.app.domain.repository.SocialRepository
 import com.habitwork.app.domain.repository.TaskRepository
 import com.habitwork.app.util.HabitUtils
 import kotlinx.coroutines.flow.Flow
@@ -52,6 +53,8 @@ data class ProfileState(
     val focusSessionsCompleted: Int = 0,
     val focusMinutesTotal: Long = 0,
     val allies: List<AllySummaryUi> = emptyList(),
+    val accountUsername: String? = null,
+    val accountDisplayName: String? = null,
 )
 
 private data class ProfileBaseState(
@@ -70,6 +73,7 @@ class ProfileViewModel(
     private val contactRepository: ContactRepository,
     private val focusRepository: FocusRepository,
     private val timeProvider: TimeProvider,
+    private val socialRepository: SocialRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileState(isLoading = true))
@@ -77,6 +81,21 @@ class ProfileViewModel(
 
     init {
         loadProfile()
+        observeAccount()
+    }
+
+    private fun observeAccount() {
+        val social = socialRepository ?: return
+        viewModelScope.launch {
+            social.session.collect { session ->
+                _state.update {
+                    it.copy(
+                        accountUsername = session?.username,
+                        accountDisplayName = session?.displayName,
+                    )
+                }
+            }
+        }
     }
 
     private fun loadProfile() {
@@ -119,7 +138,12 @@ class ProfileViewModel(
                         .map { it.toSummary() },
                 )
             }.collect { profile ->
-                _state.update { profile }
+                _state.update { current ->
+                    profile.copy(
+                        accountUsername = current.accountUsername,
+                        accountDisplayName = current.accountDisplayName,
+                    )
+                }
             }
         }
     }
@@ -189,6 +213,7 @@ class ProfileViewModel(
                     container.contactRepository,
                     container.focusRepository,
                     container.timeProvider,
+                    container.socialRepository,
                 )
             }
         }

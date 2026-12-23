@@ -1,11 +1,29 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("kotlin-kapt")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 val appVersionName = (project.findProperty("habitwork.versionName") as String?) ?: "1.0.1"
 val appVersionCode = (project.findProperty("habitwork.versionCode") as String?)?.toIntOrNull() ?: 2
+
+// Phase 08 API address. Order: Gradle property, environment variable,
+// local.properties key (habitwork.api.baseUrl), then emulator default.
+// No secret or URL is hard-coded in app source.
+fun localApiBaseUrl(): String? {
+    val file = rootProject.file("local.properties")
+    if (!file.exists()) return null
+    val props = Properties()
+    file.inputStream().use { props.load(it) }
+    return props.getProperty("habitwork.api.baseUrl")?.trim()?.takeIf { it.isNotEmpty() }
+}
+val apiBaseUrl = (project.findProperty("HABITWORK_API_BASE_URL") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+    ?: System.getenv("HABITWORK_API_BASE_URL")?.trim()?.takeIf { it.isNotEmpty() }
+    ?: localApiBaseUrl()
+    ?: "http://10.0.2.2:8080"
 
 android {
     namespace = "com.habitwork.app"
@@ -22,6 +40,7 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+        buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "\\\"")}\"")
     }
 
     buildTypes {
@@ -42,6 +61,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packagingOptions {
         resources {
@@ -105,14 +125,20 @@ dependencies {
     // Core KTX
     implementation("androidx.core:core-ktx:1.12.0")
 
+    // Phase 08 remote social layer
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2")
+
     // Test
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
     testImplementation("androidx.test:core:1.5.0")
     testImplementation("androidx.room:room-testing:$roomVersion")
     testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.02.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

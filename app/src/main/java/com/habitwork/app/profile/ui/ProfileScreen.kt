@@ -71,6 +71,8 @@ fun ProfileScreen(
     onAddAlly: () -> Unit,
     onManageAllies: () -> Unit,
     onOpenAnalytics: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
+    onOpenFriends: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -280,6 +282,61 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = null,
+                                        tint = ProfileBlue,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "Account & Friends",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Text(
+                                    text = if (state.accountUsername != null) {
+                                        "Signed in as @${state.accountUsername}. Manage your account or find friends."
+                                    } else {
+                                        "No account yet. All local features work without one. " +
+                                            "Friends are in-app accounts; local Allies stay separate on this phone."
+                                    },
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    DuolingoButton(
+                                        text = "Account",
+                                        onClick = onOpenAccount,
+                                        leadingIcon = Icons.Default.Settings,
+                                        containerColor = ProfileBlue,
+                                        contentColor = Color.White,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OutlinedButton(
+                                        onClick = onOpenFriends,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.GroupAdd,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(text = "Friends", fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                         }
                     }

@@ -20,7 +20,12 @@ import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
 import com.habitwork.app.data.repository.RoomCalendarRepository
 import com.habitwork.app.data.repository.RoomFocusRepository
 import com.habitwork.app.data.repository.RoomJournalRepository
+import com.habitwork.app.data.remote.KeystoreTokenStore
+import com.habitwork.app.data.remote.RemoteSocialRepository
+import com.habitwork.app.data.remote.SocialApiClient
+import com.habitwork.app.data.remote.TokenStore
 import com.habitwork.app.data.repository.SharedPreferencesJournalSettingsRepository
+import com.habitwork.app.domain.repository.SocialRepository
 import com.habitwork.app.domain.reminder.ReminderScheduler
 import com.habitwork.app.domain.reminder.ReminderSettingsRepository
 import com.habitwork.app.domain.calendar.CalendarReminderScheduler
@@ -88,6 +93,8 @@ import com.habitwork.app.domain.usecase.journal.EnsureDefaultTemplatesUseCase
 import com.habitwork.app.domain.usecase.journal.SaveReviewTemplateUseCase
 import com.habitwork.app.domain.usecase.journal.SearchJournalHistoryUseCase
 import com.habitwork.app.domain.usecase.journal.UpdateJournalEntryUseCase
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 class AppContainer(
     context: Context,
@@ -117,6 +124,20 @@ class AppContainer(
     val journalRepository: JournalRepository =
         RoomJournalRepository(database, journalSettingsRepository, timeProvider)
     val contactRepository: ContactRepository = RoomContactRepository(database)
+
+    // Phase 08 remote social layer. No network call is made until the user
+    // signs in and opens an account or friends action.
+    private val socialTokenStore: TokenStore = KeystoreTokenStore(appContext)
+    private val socialHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .build()
+    val socialRepository: SocialRepository = RemoteSocialRepository(
+        api = SocialApiClient(BuildConfig.API_BASE_URL, socialHttpClient, socialTokenStore),
+        tokenStore = socialTokenStore,
+        baseUrl = BuildConfig.API_BASE_URL,
+    )
 
     val reminderScheduler: ReminderScheduler = AndroidReminderScheduler(
         appContext,

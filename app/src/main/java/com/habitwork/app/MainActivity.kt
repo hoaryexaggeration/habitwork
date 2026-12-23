@@ -6,9 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -31,8 +32,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.habitwork.app.account.ui.AccountScreen
 import com.habitwork.app.analytics.ui.AnalyticsScreen
 import com.habitwork.app.calendar.ui.CalendarScreen
+import com.habitwork.app.friends.ui.FriendsScreen
 import com.habitwork.app.contacts.ui.ContactsScreen
 import com.habitwork.app.focus.ui.FocusScreen
 import com.habitwork.app.home.ui.HomeScreen
@@ -62,14 +65,17 @@ class MainActivity : ComponentActivity() {
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Default.Home),
     PLANNER("planner", "Planner", Icons.AutoMirrored.Filled.EventNote),
-    CALENDAR("calendar", "Calendar", Icons.Default.DateRange),
     FOCUS("focus", "Focus", Icons.Default.PlayArrow),
     REVIEW("review", "Review", Icons.Default.Checklist)
 }
 
+const val CALENDAR_ROUTE = "calendar"
 const val ANALYTICS_ROUTE = "analytics"
+
 const val STREAKS_ROUTE = "streaks"
 const val PROFILE_ROUTE = "profile"
+const val ACCOUNT_ROUTE = "account"
+const val FRIENDS_ROUTE = "friends"
 const val ALLIES_ROUTE = "allies"
 private const val ALLIES_ROUTE_PATTERN = "allies?add={add}"
 
@@ -99,15 +105,25 @@ fun HabitWorkNavHost() {
             composable(Tab.HOME.route) {
                 HomeScreen(
                     onOpenProfile = {
-                        navController.navigate(PROFILE_ROUTE) { launchSingleTop = true }
+                        navController.navigate(PROFILE_ROUTE) {
+                            launchSingleTop = true
+                        }
                     },
                     onOpenStreaks = {
-                        navController.navigate(STREAKS_ROUTE) { launchSingleTop = true }
+                        navController.navigate(STREAKS_ROUTE) {
+                            launchSingleTop = true
+                        }
                     },
                     onOpenPlanner = { navigateToTab(Tab.PLANNER) },
-                    onOpenCalendar = { navigateToTab(Tab.CALENDAR) },
+                    onOpenCalendar = {
+                        navController.navigate(CALENDAR_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
                     onOpenAnalytics = {
-                        navController.navigate(ANALYTICS_ROUTE) { launchSingleTop = true }
+                        navController.navigate(ANALYTICS_ROUTE) {
+                            launchSingleTop = true
+                        }
                     },
                 )
             }
@@ -115,7 +131,9 @@ fun HabitWorkNavHost() {
                 AnalyticsScreen(onBack = { navController.popBackStack() })
             }
             composable(Tab.PLANNER.route) { PlannerScreen() }
-            composable(Tab.CALENDAR.route) { CalendarScreen() }
+            composable(CALENDAR_ROUTE) {
+                CalendarScreen(onBack = { navController.popBackStack() })
+            }
             composable(Tab.FOCUS.route) { FocusScreen() }
             composable(Tab.REVIEW.route) { ReviewScreen() }
             composable(STREAKS_ROUTE) {
@@ -125,13 +143,49 @@ fun HabitWorkNavHost() {
                 ProfileScreen(
                     onBack = { navController.popBackStack() },
                     onAddAlly = {
-                        navController.navigate("$ALLIES_ROUTE?add=true") { launchSingleTop = true }
+                        navController.navigate("$ALLIES_ROUTE?add=true") {
+                            launchSingleTop = true
+                        }
                     },
                     onManageAllies = {
-                        navController.navigate("$ALLIES_ROUTE?add=false") { launchSingleTop = true }
+                        navController.navigate("$ALLIES_ROUTE?add=false") {
+                            launchSingleTop = true
+                        }
                     },
                     onOpenAnalytics = {
-                        navController.navigate(ANALYTICS_ROUTE) { launchSingleTop = true }
+                        navController.navigate(ANALYTICS_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenAccount = {
+                        navController.navigate(ACCOUNT_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenFriends = {
+                        navController.navigate(FRIENDS_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(ACCOUNT_ROUTE) {
+                AccountScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenFriends = {
+                        navController.navigate(FRIENDS_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(FRIENDS_ROUTE) {
+                FriendsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenAccount = {
+                        navController.navigate(ACCOUNT_ROUTE) {
+                            launchSingleTop = true
+                        }
                     },
                 )
             }
@@ -191,7 +245,7 @@ fun HabitWorkNavHost() {
 private fun tabColors(tab: Tab): List<Color> = when (tab) {
     Tab.HOME -> listOf(Color(0xFFFFB703), Color(0xFFFF7A1A))
     Tab.PLANNER -> listOf(Color(0xFF4D8BFF), Color(0xFF22D3EE))
-    Tab.CALENDAR -> listOf(Color(0xFF22C55E), Color(0xFFA3E635))
+
     Tab.FOCUS -> listOf(Color(0xFFA77BFF), Color(0xFFFF5C8A))
     Tab.REVIEW -> listOf(Color(0xFFFF5C8A), Color(0xFFFF9F1C))
 }

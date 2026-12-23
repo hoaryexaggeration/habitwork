@@ -94,7 +94,9 @@ mkdir -p "$ROOT_DIR/.gradle"
 # Keep the debug signing key across builds, so new APKs install over old APKs.
 mkdir -p "$ROOT_DIR/.android"
 echo "Building HabitWork phase $phase_pad as $version (versionCode $version_code)..."
-docker compose run --rm habitwork-builder \
+docker compose run --rm \
+    -e HABITWORK_API_BASE_URL="${HABITWORK_API_BASE_URL:-}" \
+    habitwork-builder \
     gradle :app:assembleDebug --no-daemon --console=plain \
     -Phabitwork.versionName="$version" \
     -Phabitwork.versionCode="$version_code"
