@@ -2,9 +2,12 @@ package com.habitwork.app
 
 import android.content.Context
 import com.habitwork.app.alarm.AndroidCalendarReminderScheduler
+import com.habitwork.app.alarm.AndroidFocusTimerScheduler
 import com.habitwork.app.alarm.AndroidReminderScheduler
 import com.habitwork.app.alarm.AndroidTaskReminderScheduler
 import com.habitwork.app.core.time.AppClock
+import com.habitwork.app.core.time.ElapsedRealtimeProvider
+import com.habitwork.app.core.time.SystemElapsedRealtimeProvider
 import com.habitwork.app.core.time.TimeProvider
 import com.habitwork.app.data.db.AppDatabase
 import com.habitwork.app.data.repository.ContactRepository as RoomContactRepository
@@ -13,13 +16,16 @@ import com.habitwork.app.data.repository.HabitRepository as RoomHabitRepository
 import com.habitwork.app.data.repository.ReminderRepository as RoomReminderRepository
 import com.habitwork.app.data.repository.ReviewRepository as RoomReviewRepository
 import com.habitwork.app.data.repository.RoomCalendarRepository
+import com.habitwork.app.data.repository.RoomFocusRepository
 import com.habitwork.app.data.repository.SharedPreferencesReminderSettingsRepository
 import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
 import com.habitwork.app.domain.calendar.CalendarReminderScheduler
+import com.habitwork.app.domain.focus.FocusTimerScheduler
 import com.habitwork.app.domain.reminder.ReminderScheduler
 import com.habitwork.app.domain.reminder.ReminderSettingsRepository
 import com.habitwork.app.domain.repository.CalendarRepository
 import com.habitwork.app.domain.repository.ContactRepository
+import com.habitwork.app.domain.repository.FocusRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
 import com.habitwork.app.domain.repository.ReminderRepository
@@ -29,6 +35,18 @@ import com.habitwork.app.domain.task.TaskReminderScheduler
 import com.habitwork.app.domain.usecase.calendar.CreateCalendarEventUseCase
 import com.habitwork.app.domain.usecase.calendar.DeleteCalendarEventUseCase
 import com.habitwork.app.domain.usecase.calendar.UpdateCalendarEventUseCase
+import com.habitwork.app.domain.usecase.focus.CancelFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.CheckpointFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.CompleteFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.GetFocusPresetsUseCase
+import com.habitwork.app.domain.usecase.focus.GetFocusStatisticsUseCase
+import com.habitwork.app.domain.usecase.focus.PauseFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.RecoverFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.ResolveFocusPromptUseCase
+import com.habitwork.app.domain.usecase.focus.ResumeFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.SkipFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.StartFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.UpdateFocusSessionLinkUseCase
 import com.habitwork.app.domain.usecase.habit.AddHabitUseCase
 import com.habitwork.app.domain.usecase.habit.CompleteHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.DeleteHabitUseCase
@@ -62,9 +80,11 @@ import com.habitwork.app.domain.usecase.task.UpdateTaskUseCase
 class AppContainer(
     context: Context,
     val database: AppDatabase,
-    val timeProvider: TimeProvider = AppClock.provider
+    val timeProvider: TimeProvider = AppClock.provider,
+    elapsedRealtime: ElapsedRealtimeProvider = SystemElapsedRealtimeProvider(context.applicationContext),
 ) {
     private val appContext = context.applicationContext
+    val elapsedRealtimeProvider: ElapsedRealtimeProvider = elapsedRealtime
 
     val habitRepository: HabitRepository = RoomHabitRepository(database)
     val habitHistoryRepository: HabitHistoryRepository = RoomHabitHistoryRepository(database)
@@ -73,6 +93,12 @@ class AppContainer(
         SharedPreferencesReminderSettingsRepository(appContext)
     val taskRepository: TaskRepository = RoomTaskRepository(database)
     val calendarRepository: CalendarRepository = RoomCalendarRepository(database)
+    val focusRepository: FocusRepository = RoomFocusRepository(database)
+    val focusTimerScheduler: FocusTimerScheduler = AndroidFocusTimerScheduler(
+        appContext,
+        elapsedRealtimeProvider,
+        timeProvider,
+    )
     val reviewRepository: ReviewRepository = RoomReviewRepository(database)
     val contactRepository: ContactRepository = RoomContactRepository(database)
 
@@ -164,4 +190,63 @@ class AppContainer(
         calendarRepository,
         calendarReminderScheduler,
     )
+
+    val startFocusSessionUseCase = StartFocusSessionUseCase(
+        focusRepository,
+        taskRepository,
+        habitRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+        focusTimerScheduler,
+    )
+    val pauseFocusSessionUseCase = PauseFocusSessionUseCase(
+        focusRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+        focusTimerScheduler,
+    )
+    val resumeFocusSessionUseCase = ResumeFocusSessionUseCase(
+        focusRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+        focusTimerScheduler,
+    )
+    val skipFocusSessionUseCase = SkipFocusSessionUseCase(
+        focusRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+        focusTimerScheduler,
+    )
+    val completeFocusSessionUseCase = CompleteFocusSessionUseCase(
+        focusRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+        focusTimerScheduler,
+    )
+    val cancelFocusSessionUseCase = CancelFocusSessionUseCase(
+        focusRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+        focusTimerScheduler,
+    )
+    val checkpointFocusSessionUseCase = CheckpointFocusSessionUseCase(
+        focusRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+    )
+    val recoverFocusSessionUseCase = RecoverFocusSessionUseCase(
+        focusRepository,
+        timeProvider,
+        elapsedRealtimeProvider,
+        focusTimerScheduler,
+    )
+    val updateFocusSessionLinkUseCase = UpdateFocusSessionLinkUseCase(
+        focusRepository,
+        taskRepository,
+        habitRepository,
+        focusTimerScheduler,
+    )
+    val resolveFocusPromptUseCase = ResolveFocusPromptUseCase(focusRepository)
+    val getFocusStatisticsUseCase = GetFocusStatisticsUseCase(focusRepository, timeProvider)
+    val getFocusPresetsUseCase = GetFocusPresetsUseCase()
 }

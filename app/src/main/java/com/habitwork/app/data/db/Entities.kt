@@ -33,6 +33,8 @@ data class HabitEntity(
     val relapseCount: Int = 0,
     val alarmHour: Int? = null,
     val alarmMinute: Int? = null,
+    @ColumnInfo(defaultValue = "''")
+    val iconName: String = "",
     val createdAt: LocalDateTime = AppClock.provider.nowLocalDateTime(),
 )
 

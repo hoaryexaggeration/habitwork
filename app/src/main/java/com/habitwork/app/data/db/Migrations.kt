@@ -286,10 +286,68 @@ object Migrations {
         }
     }
 
+    /**
+     * Version 5 to version 6: add the focus_sessions table and its link
+     * indices. Old tables and rows stay unchanged. No rows are added.
+     */
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `focus_sessions` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`kind` TEXT NOT NULL, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`focusSeconds` INTEGER NOT NULL, " +
+                    "`breakSeconds` INTEGER NOT NULL, " +
+                    "`rounds` INTEGER NOT NULL, " +
+                    "`currentRound` INTEGER NOT NULL, " +
+                    "`currentPhase` TEXT NOT NULL, " +
+                    "`elapsedMillis` INTEGER NOT NULL, " +
+                    "`focusElapsedMillis` INTEGER NOT NULL, " +
+                    "`phaseElapsedMillis` INTEGER NOT NULL, " +
+                    "`interruptionCount` INTEGER NOT NULL, " +
+                    "`pausedAfterReboot` INTEGER NOT NULL DEFAULT 0, " +
+                    "`promptResolved` INTEGER NOT NULL DEFAULT 0, " +
+                    "`linkedTaskId` INTEGER, " +
+                    "`linkedHabitId` INTEGER, " +
+                    "`timezoneId` TEXT NOT NULL, " +
+                    "`startedAtEpochMillis` INTEGER NOT NULL, " +
+                    "`lastResumedAtEpochMillis` INTEGER, " +
+                    "`lastResumedElapsedRealtime` INTEGER, " +
+                    "`lastBootCount` INTEGER, " +
+                    "`endedAtEpochMillis` INTEGER, " +
+                    "FOREIGN KEY(`linkedTaskId`) REFERENCES `tasks`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL , " +
+                    "FOREIGN KEY(`linkedHabitId`) REFERENCES `habits`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE SET NULL )"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_focus_sessions_linkedTaskId` " +
+                    "ON `focus_sessions` (`linkedTaskId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_focus_sessions_linkedHabitId` " +
+                    "ON `focus_sessions` (`linkedHabitId`)"
+            )
+        }
+    }
+
+    /**
+     * Version 6 to version 7: add the iconName column to habits. Existing rows
+     * keep their id and values; new column defaults to empty string.
+     */
+    val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `habits` ADD COLUMN `iconName` TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
+        MIGRATION_5_6,
+        MIGRATION_6_7,
     )
 }

@@ -170,13 +170,15 @@ class StreaksViewModel(
                         )
                     } else {
                         val currentDays = HabitUtils.calculateCurrentStreak(habit, timeProvider)
-                        val longestDays = habit.longestStreakMillis / DAY_MILLIS
+                        val storedLongestDays = habit.longestStreakMillis / DAY_MILLIS
+                        // An active streak also counts toward the longest streak, even before a relapse.
+                        val longestDays = maxOf(currentDays, storedLongestDays)
                         HabitWithStreak(
                             habit = habit,
                             currentStreakDays = currentDays,
                             longestStreakDays = longestDays,
                             formattedStreak = HabitUtils.formatStreak(habit, timeProvider),
-                            formattedLongestStreak = HabitUtils.formatLongestStreak(habit),
+                            formattedLongestStreak = "${longestDays}d longest clean",
                             today = projection.today,
                             todayStatus = projection.todayStatus,
                             completedToday = projection.completedToday,
@@ -198,9 +200,9 @@ class StreaksViewModel(
         }
     }
 
-    fun addHabit(name: String, kind: HabitKind, alarmHour: Int?, alarmMinute: Int?) {
+    fun addHabit(name: String, kind: HabitKind, alarmHour: Int?, alarmMinute: Int?, iconName: String = "") {
         viewModelScope.launch {
-            addHabitUseCase(name, kind, alarmHour, alarmMinute)
+            addHabitUseCase(name, kind, alarmHour, alarmMinute, iconName)
         }
     }
 

@@ -19,6 +19,7 @@ class BootReceiver : BroadcastReceiver() {
             container.reminderScheduler.rescheduleAll()
             container.taskReminderScheduler.rescheduleAll()
             container.calendarReminderScheduler.rescheduleAll()
+            container.recoverFocusSessionUseCase()
         }
     }
 

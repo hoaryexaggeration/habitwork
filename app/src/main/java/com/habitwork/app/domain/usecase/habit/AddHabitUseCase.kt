@@ -25,7 +25,8 @@ class AddHabitUseCase(
         name: String,
         kind: HabitKind,
         alarmHour: Int?,
-        alarmMinute: Int?
+        alarmMinute: Int?,
+        iconName: String = "",
     ): Long {
         val now = timeProvider.nowMillis()
         val hasAlarm = alarmHour != null && alarmMinute != null
@@ -41,6 +42,7 @@ class AddHabitUseCase(
             currentStreakMillis = now,
             alarmHour = alarmHour,
             alarmMinute = alarmMinute,
+            iconName = iconName,
             createdAt = timeProvider.nowLocalDateTime()
         )
         val habitId = repository.insertHabit(habit)

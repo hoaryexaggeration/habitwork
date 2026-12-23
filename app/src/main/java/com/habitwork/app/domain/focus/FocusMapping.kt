@@ -1,0 +1,53 @@
+package com.habitwork.app.domain.focus
+
+import com.habitwork.app.data.db.FocusSessionEntity
+
+fun FocusSessionEntity.toFocusSession(): FocusSession = FocusSession(
+    id = id,
+    kind = kind,
+    status = status,
+    focusSeconds = focusSeconds,
+    breakSeconds = breakSeconds,
+    rounds = rounds,
+    currentRound = currentRound,
+    currentPhase = currentPhase,
+    elapsedMillis = elapsedMillis,
+    focusElapsedMillis = focusElapsedMillis,
+    phaseElapsedMillis = phaseElapsedMillis,
+    interruptionCount = interruptionCount,
+    linkedTaskId = linkedTaskId,
+    linkedHabitId = linkedHabitId,
+    timezoneId = timezoneId,
+    startedAtEpochMillis = startedAtEpochMillis,
+    lastResumedAtEpochMillis = lastResumedAtEpochMillis,
+    lastResumedElapsedRealtime = lastResumedElapsedRealtime,
+    lastBootCount = lastBootCount,
+    endedAtEpochMillis = endedAtEpochMillis,
+    pausedAfterReboot = pausedAfterReboot,
+    promptResolved = promptResolved,
+)
+
+fun FocusSession.toFocusSessionEntity(): FocusSessionEntity = FocusSessionEntity(
+    id = id,
+    kind = kind,
+    status = status,
+    focusSeconds = focusSeconds,
+    breakSeconds = breakSeconds,
+    rounds = rounds,
+    currentRound = currentRound,
+    currentPhase = currentPhase,
+    elapsedMillis = elapsedMillis,
+    focusElapsedMillis = focusElapsedMillis,
+    phaseElapsedMillis = phaseElapsedMillis,
+    interruptionCount = interruptionCount,
+    pausedAfterReboot = pausedAfterReboot,
+    promptResolved = promptResolved,
+    linkedTaskId = linkedTaskId,
+    linkedHabitId = linkedHabitId,
+    timezoneId = timezoneId,
+    startedAtEpochMillis = startedAtEpochMillis,
+    lastResumedAtEpochMillis = lastResumedAtEpochMillis,
+    lastResumedElapsedRealtime = lastResumedElapsedRealtime,
+    lastBootCount = lastBootCount,
+    endedAtEpochMillis = endedAtEpochMillis,
+)
