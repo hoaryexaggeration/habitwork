@@ -21,6 +21,7 @@ import com.habitwork.app.data.repository.ReviewRepository as RoomReviewRepositor
 import com.habitwork.app.data.repository.SharedPreferencesReminderSettingsRepository
 import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
 import com.habitwork.app.data.repository.RoomCalendarRepository
+import com.habitwork.app.data.repository.RoomFocusPresetRepository
 import com.habitwork.app.data.repository.RoomFocusRepository
 import com.habitwork.app.data.repository.RoomJournalRepository
 import com.habitwork.app.data.backup.BackupApi
@@ -43,6 +44,7 @@ import com.habitwork.app.domain.focus.FocusTimerScheduler
 import com.habitwork.app.domain.task.TaskReminderScheduler
 import com.habitwork.app.domain.repository.CalendarRepository
 import com.habitwork.app.domain.repository.ContactRepository
+import com.habitwork.app.domain.repository.FocusPresetRepository
 import com.habitwork.app.domain.repository.FocusRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
@@ -86,7 +88,9 @@ import com.habitwork.app.domain.usecase.calendar.UpdateCalendarEventUseCase
 import com.habitwork.app.domain.usecase.focus.CancelFocusSessionUseCase
 import com.habitwork.app.domain.usecase.focus.CheckpointFocusSessionUseCase
 import com.habitwork.app.domain.usecase.focus.CompleteFocusSessionUseCase
+import com.habitwork.app.domain.usecase.focus.DeleteFocusPresetUseCase
 import com.habitwork.app.domain.usecase.focus.GetFocusPresetsUseCase
+import com.habitwork.app.domain.usecase.focus.SaveFocusPresetUseCase
 import com.habitwork.app.domain.usecase.focus.GetFocusStatisticsUseCase
 import com.habitwork.app.domain.usecase.focus.PauseFocusSessionUseCase
 import com.habitwork.app.domain.usecase.focus.RecoverFocusSessionUseCase
@@ -127,6 +131,7 @@ class AppContainer(
     val taskRepository: TaskRepository = RoomTaskRepository(database)
     val calendarRepository: CalendarRepository = RoomCalendarRepository(database)
     val focusRepository: FocusRepository = RoomFocusRepository(database)
+    val focusPresetRepository: FocusPresetRepository = RoomFocusPresetRepository(database)
     val focusTimerScheduler: FocusTimerScheduler = AndroidFocusTimerScheduler(
         appContext,
         elapsedRealtimeProvider,
@@ -289,6 +294,7 @@ class AppContainer(
         timeProvider,
         elapsedRealtimeProvider,
         focusTimerScheduler,
+        taskRepository,
     )
     val cancelFocusSessionUseCase = CancelFocusSessionUseCase(
         focusRepository,
@@ -316,6 +322,8 @@ class AppContainer(
     val resolveFocusPromptUseCase = ResolveFocusPromptUseCase(focusRepository)
     val getFocusStatisticsUseCase = GetFocusStatisticsUseCase(focusRepository, timeProvider)
     val getFocusPresetsUseCase = GetFocusPresetsUseCase()
+    val saveFocusPresetUseCase = SaveFocusPresetUseCase(focusPresetRepository)
+    val deleteFocusPresetUseCase = DeleteFocusPresetUseCase(focusPresetRepository)
 
     init {
         // Mark backup dirty after local changes in backed-up tables. The

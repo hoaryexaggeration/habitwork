@@ -40,8 +40,6 @@ class AddHabitUseCase(
             state = HabitState.ACTIVE,
             streakStartEpochMillis = now,
             currentStreakMillis = now,
-            alarmHour = alarmHour,
-            alarmMinute = alarmMinute,
             iconName = iconName,
             createdAt = timeProvider.nowLocalDateTime()
         )

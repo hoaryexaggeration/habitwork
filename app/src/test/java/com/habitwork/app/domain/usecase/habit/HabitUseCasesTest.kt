@@ -3,7 +3,6 @@ package com.habitwork.app.domain.usecase.habit
 import com.habitwork.app.core.time.FixedTimeProvider
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.data.db.HabitRecurrenceEntity
 import com.habitwork.app.data.db.HabitReminderEntity
 import com.habitwork.app.data.db.HabitState
 import com.habitwork.app.domain.habit.FakeHabitHistoryRepository
@@ -37,7 +36,6 @@ class HabitUseCasesTest {
         var insertResult: Long? = null
 
         override val allHabits: Flow<List<HabitEntity>> = MutableStateFlow(emptyList())
-        override val allRecurrences: Flow<List<HabitRecurrenceEntity>> = MutableStateFlow(emptyList())
 
         override suspend fun getHabit(id: Long): HabitEntity? = habits[id]
 
@@ -55,13 +53,10 @@ class HabitUseCasesTest {
             habits.remove(id)
         }
 
-        override suspend fun insertRecurrence(recurrence: HabitRecurrenceEntity) = Unit
 
-        override suspend fun getRecurrencesForHabit(habitId: Long): List<HabitRecurrenceEntity> = emptyList()
 
         override suspend fun getAllHabitsSnapshot(): List<HabitEntity> = habits.values.toList()
 
-        override suspend fun getAllRecurrencesSnapshot(): List<HabitRecurrenceEntity> = emptyList()
     }
 
     private fun habit(
@@ -71,8 +66,6 @@ class HabitUseCasesTest {
         startMillis: Long = Instant.parse("2026-05-07T12:00:00Z").toEpochMilli(),
         longestMillis: Long = 0L,
         relapseCount: Int = 0,
-        alarmHour: Int? = 8,
-        alarmMinute: Int? = 30
     ) = HabitEntity(
         id = id,
         name = "Test habit",
@@ -82,8 +75,6 @@ class HabitUseCasesTest {
         currentStreakMillis = startMillis,
         longestStreakMillis = longestMillis,
         relapseCount = relapseCount,
-        alarmHour = alarmHour,
-        alarmMinute = alarmMinute
     )
 
     private suspend fun seedReminder(
@@ -124,8 +115,6 @@ class HabitUseCasesTest {
         assertEquals(HabitState.ACTIVE, saved.state)
         assertEquals(nowMillis, saved.streakStartEpochMillis)
         assertEquals(nowMillis, saved.currentStreakMillis)
-        assertEquals(8, saved.alarmHour)
-        assertEquals(30, saved.alarmMinute)
         assertEquals(LocalDateTime.of(2026, 5, 10, 9, 0), saved.createdAt)
 
         val schedule = historyRepository.getSchedulesForHabit(7L).single()
@@ -342,7 +331,7 @@ class HabitUseCasesTest {
         val scheduler = FakeReminderScheduler()
         val useCase = UpdateHabitUseCase(repository, reminderRepository, scheduler)
 
-        val changed = original.copy(name = "Renamed", alarmHour = 6, alarmMinute = 45)
+        val changed = original.copy(name = "Renamed")
         useCase(changed)
 
         assertEquals(changed, repository.habits[5L])

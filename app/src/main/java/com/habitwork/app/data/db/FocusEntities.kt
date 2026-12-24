@@ -53,3 +53,14 @@ data class FocusSessionEntity(
     val lastBootCount: Int? = null,
     val endedAtEpochMillis: Long? = null,
 )
+
+@Entity(tableName = "focus_presets")
+data class FocusPresetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val kind: FocusSessionKind,
+    val focusSeconds: Int,
+    val breakSeconds: Int,
+    val rounds: Int,
+    val createdAtEpochMillis: Long = 0L,
+)

@@ -60,7 +60,7 @@ class Migration6To7Test {
         V6DatabaseFixture.createPopulated(context, dbName)
         val room = openCurrentDatabase()
         try {
-            assertEquals(8, version(room))
+            assertEquals(12, version(room))
             val habits = room.habitDao().allSnapshot().associateBy { it.id }
             assertEquals(3, habits.size)
             assertEquals("No sugar", habits.getValue(1L).name)
@@ -91,7 +91,7 @@ class Migration6To7Test {
         }
         val reopened = openCurrentDatabase()
         try {
-            assertEquals(8, version(reopened))
+            assertEquals(12, version(reopened))
             assertEquals(3, reopened.habitDao().allSnapshot().size)
             assertEquals(1, reopened.focusDao().allSnapshot().size)
             assertEquals(0, reopened.journalDao().allSnapshot().size)

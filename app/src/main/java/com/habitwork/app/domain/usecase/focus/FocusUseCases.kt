@@ -141,6 +141,7 @@ class CompleteFocusSessionUseCase(
     private val timeProvider: TimeProvider,
     private val elapsedProvider: ElapsedRealtimeProvider,
     private val scheduler: FocusTimerScheduler? = null,
+    private val taskRepository: TaskRepository? = null,
 ) {
     suspend operator fun invoke(): FocusSession {
         val active = requireActive(repository)
@@ -152,6 +153,13 @@ class CompleteFocusSessionUseCase(
         )
         repository.updateSession(completed)
         scheduler?.sync(completed)
+        val linkedTaskId = completed.linkedTaskId
+        if (taskRepository != null && linkedTaskId != null) {
+            val task = taskRepository.getTask(linkedTaskId)
+            if (task != null) {
+                taskRepository.updateTask(task.copy(linkedFocusSessionId = completed.id))
+            }
+        }
         return completed
     }
 }

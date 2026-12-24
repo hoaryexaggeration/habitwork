@@ -1,5 +1,6 @@
 package com.habitwork.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,7 +19,10 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,8 +56,15 @@ import com.habitwork.app.ui.components.AnimatedTabIcon
 import com.habitwork.app.ui.theme.HabitWorkTheme
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        val pendingOpenFocus = mutableStateOf(false)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra(com.habitwork.app.alarm.FocusNotifications.EXTRA_OPEN_FOCUS, false) == true) {
+            pendingOpenFocus.value = true
+        }
         setContent {
             HabitWorkTheme {
                 Surface(
@@ -63,6 +74,13 @@ class MainActivity : ComponentActivity() {
                     HabitWorkNavHost()
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(com.habitwork.app.alarm.FocusNotifications.EXTRA_OPEN_FOCUS, false)) {
+            pendingOpenFocus.value = true
         }
     }
 }
@@ -94,6 +112,13 @@ private const val ALLIES_ROUTE_PATTERN = "allies?add={add}"
 @Composable
 fun HabitWorkNavHost() {
     val navController = rememberNavController()
+    val openFocus by MainActivity.pendingOpenFocus
+    LaunchedEffect(openFocus) {
+        if (openFocus) {
+            navController.navigate(Tab.FOCUS.route) { launchSingleTop = true }
+            MainActivity.pendingOpenFocus.value = false
+        }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: Tab.HOME.route
     val showBottomBar = Tab.values().any { it.route == currentRoute }

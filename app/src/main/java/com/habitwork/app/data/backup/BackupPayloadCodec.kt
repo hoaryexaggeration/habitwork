@@ -25,7 +25,6 @@ object BackupPayloadCodec {
 
     val TABLES: List<String> = listOf(
         "habits",
-        "habit_recurrences",
         "habit_schedules",
         "habit_completions",
         "habit_relapses",
@@ -47,7 +46,6 @@ object BackupPayloadCodec {
     // Insert order respects Room foreign keys: parents before children.
     val INSERT_ORDER: List<String> = listOf(
         "habits",
-        "habit_recurrences",
         "habit_schedules",
         "habit_completions",
         "habit_relapses",
@@ -130,7 +128,9 @@ object BackupPayloadCodec {
         }
         if (version != SCHEMA_VERSION) throw damaged()
         val tablesElement = root["tables"] as? JsonObject ?: throw damaged()
-        if (tablesElement.keys != TABLES.toSet()) throw damaged()
+        for (name in TABLES) {
+            if (name !in tablesElement) throw damaged()
+        }
         val tables = LinkedHashMap<String, List<Map<String, JsonElement>>>()
         for (name in TABLES) {
             val array = tablesElement[name] as? JsonArray ?: throw damaged()

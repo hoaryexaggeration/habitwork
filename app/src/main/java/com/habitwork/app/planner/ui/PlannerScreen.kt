@@ -802,6 +802,14 @@ fun TaskCard(
                     )
                 }
 
+                task.linkedFocusSessionId?.let { sessionId ->
+                    Text(
+                        text = "Focus session #$sessionId",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+
                 if (subtasks.isNotEmpty()) {
                     Text(
                         text = "Subtasks $completedSubtasks/${subtasks.size}",

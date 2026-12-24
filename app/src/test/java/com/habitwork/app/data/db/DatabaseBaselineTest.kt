@@ -61,7 +61,7 @@ class DatabaseBaselineTest {
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(8, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
+            assertEquals(12, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
                 it.moveToFirst()
                 it.getInt(0)
             })
@@ -76,8 +76,6 @@ class DatabaseBaselineTest {
             assertEquals(1780000100000L, abstinence.currentStreakMillis)
             assertEquals(1790000000000L, abstinence.longestStreakMillis)
             assertEquals(2, abstinence.relapseCount)
-            assertEquals(8, abstinence.alarmHour)
-            assertEquals(30, abstinence.alarmMinute)
             assertEquals(
                 LocalDateTime.ofInstant(Instant.ofEpochSecond(1780000200L), utc),
                 abstinence.createdAt
@@ -87,16 +85,7 @@ class DatabaseBaselineTest {
             assertEquals("Read daily", routine.name)
             assertEquals(HabitKind.ROUTINE, routine.kind)
             assertEquals(HabitState.RELAPSED, routine.state)
-            assertNull(routine.alarmHour)
-            assertNull(routine.alarmMinute)
             assertEquals(1, routine.relapseCount)
-
-            val recurrences = room.habitDao().recurrencesSnapshot().associateBy { it.id }
-            assertEquals(2, recurrences.size)
-            assertNull(recurrences.getValue(1L).dayOfWeek)
-            assertEquals(8, recurrences.getValue(1L).hourOfDay)
-            assertEquals(3, recurrences.getValue(2L).dayOfWeek)
-            assertEquals(TriggerType.HABIT, recurrences.getValue(2L).triggerType)
 
             val tasks = room.taskDao().tasksSnapshot("2026-05-10").associateBy { it.id }
             assertEquals(2, tasks.size)

@@ -16,6 +16,7 @@ import com.habitwork.app.domain.calendar.CalendarItem
 import com.habitwork.app.domain.calendar.CalendarItemProjector
 import com.habitwork.app.domain.calendar.CalendarOccurrenceExpander
 import com.habitwork.app.domain.calendar.CalendarTaskInput
+import com.habitwork.app.domain.calendar.CalendarFocusInput
 import com.habitwork.app.domain.calendar.CalendarHabitInput
 import com.habitwork.app.domain.habit.WeekdayCodec
 import com.habitwork.app.domain.usecase.calendar.CreateCalendarEventUseCase
@@ -57,6 +58,7 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     private val taskRepository = container.taskRepository
     private val habitRepository = container.habitRepository
     private val reminderRepository = container.reminderRepository
+    private val focusRepository = container.focusRepository
 
     private val viewType = MutableStateFlow(CalendarViewType.MONTH)
     private val anchorDayKey = MutableStateFlow(DateUtils.todayKey())
@@ -67,12 +69,14 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     private val listFlow = taskRepository.observeLists()
     private val habitFlow = habitRepository.allHabits
     private val reminderFlow = reminderRepository.allReminders
+    private val focusFlow = focusRepository.observeAllSessions()
 
     val state: StateFlow<CalendarUiState> = combine(
         combine(eventFlow, taskFlow, listFlow) { events, tasks, lists -> Triple(events, tasks, lists) },
+        focusFlow,
         combine(habitFlow, reminderFlow) { habits, reminders -> Pair(habits, reminders) },
         combine(viewType, anchorDayKey, selectedDayKey) { view, anchor, selected -> Triple(view, anchor, selected) },
-    ) { data, habitsAndReminders, ui ->
+    ) { data, sessions, habitsAndReminders, ui ->
         val (events, tasks, lists) = data
         val (habits, reminders) = habitsAndReminders
         val (view, anchor, selected) = ui
@@ -107,10 +111,34 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
             )
         }
         val linkedTitles = tasks.associate { it.id to it.title }
+        val focusInputs = sessions.mapNotNull { session ->
+            if (session.status == com.habitwork.app.domain.focus.FocusSessionStatus.CANCELLED) return@mapNotNull null
+            val startMillis = session.startedAtEpochMillis
+            if (startMillis <= 0L) return@mapNotNull null
+            val endMillis = session.endedAtEpochMillis ?: run {
+                val planned = session.totalPlannedMillis
+                val elapsed = session.elapsedMillis
+                val dur = if (planned > 0L) planned else if (elapsed > 0L) elapsed else 5L * 60 * 1000
+                startMillis + dur
+            }
+            val startZdt = java.time.Instant.ofEpochMilli(startMillis).atZone(displayZone)
+            val endZdt = java.time.Instant.ofEpochMilli(endMillis).atZone(displayZone)
+            CalendarFocusInput(
+                sessionId = session.id,
+                title = session.kind.title,
+                startDayKey = startZdt.toLocalDate().format(TimeProvider.DAY_FORMATTER),
+                startHour = startZdt.hour,
+                startMinute = startZdt.minute,
+                endDayKey = endZdt.toLocalDate().format(TimeProvider.DAY_FORMATTER),
+                endHour = endZdt.hour,
+                endMinute = endZdt.minute,
+            )
+        }
         val items = CalendarItemProjector.project(
             occurrences = occurrences,
             tasks = taskInputs,
             habitReminders = habitInputs,
+            focusSessions = focusInputs,
             linkedTaskTitles = linkedTitles,
             rangeStartDayKey = rangeStart,
             rangeEndDayKey = rangeEnd,

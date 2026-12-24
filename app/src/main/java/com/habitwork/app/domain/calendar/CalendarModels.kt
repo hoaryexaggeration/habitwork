@@ -151,6 +151,18 @@ data class CalendarHabitInput(
     val enabled: Boolean = true,
 )
 
+/** A read-only calendar entry from a focus session. */
+data class CalendarFocusInput(
+    val sessionId: Long,
+    val title: String,
+    val startDayKey: String,
+    val startHour: Int,
+    val startMinute: Int,
+    val endDayKey: String,
+    val endHour: Int,
+    val endMinute: Int,
+)
+
 /** One item shown in a calendar view. */
 data class CalendarItem(
     val key: String,

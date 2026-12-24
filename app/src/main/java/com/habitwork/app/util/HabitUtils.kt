@@ -5,7 +5,6 @@ import com.habitwork.app.core.time.TimeProvider
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
 import com.habitwork.app.data.db.HabitState
-import java.time.LocalDateTime
 
 object HabitUtils {
 
@@ -59,21 +58,4 @@ object HabitUtils {
         )
     }
 
-    fun shouldTriggerAlarm(habit: HabitEntity): Boolean {
-        return habit.alarmHour != null && habit.alarmMinute != null && habit.state == HabitState.ACTIVE
-    }
-
-    fun getNextAlarmTime(habit: HabitEntity, time: TimeProvider = AppClock.provider): LocalDateTime? {
-        habit.alarmHour?.let { hour ->
-            habit.alarmMinute?.let { minute ->
-                val now = time.nowLocalDateTime()
-                var alarmTime = LocalDateTime.of(now.year, now.monthValue, now.dayOfMonth, hour, minute)
-                if (alarmTime.isBefore(now) || alarmTime.isEqual(now)) {
-                    alarmTime = alarmTime.plusDays(1)
-                }
-                return alarmTime
-            }
-        }
-        return null
-    }
 }

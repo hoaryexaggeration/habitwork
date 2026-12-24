@@ -107,10 +107,42 @@ object CalendarItemProjector {
         return result
     }
 
+    fun itemsFromFocusSessions(
+        sessions: List<CalendarFocusInput>,
+        rangeStartDayKey: String,
+        rangeEndDayKey: String,
+    ): List<CalendarItem> {
+        val rangeStart = parseDay(rangeStartDayKey)
+        val rangeEnd = parseDay(rangeEndDayKey)
+        if (rangeEnd.isBefore(rangeStart)) return emptyList()
+        val result = mutableListOf<CalendarItem>()
+        for (session in sessions) {
+            val sessionStart = parseDay(session.startDayKey)
+            val sessionEnd = parseDay(session.endDayKey)
+            if (sessionEnd.isBefore(rangeStart) || sessionStart.isAfter(rangeEnd)) continue
+            result.add(
+                CalendarItem(
+                    key = "focus-${session.sessionId}",
+                    itemType = CalendarItemType.FOCUS,
+                    title = session.title,
+                    startDayKey = session.startDayKey,
+                    startHour = session.startHour,
+                    startMinute = session.startMinute,
+                    endDayKey = session.endDayKey,
+                    endHour = session.endHour,
+                    endMinute = session.endMinute,
+                    allDay = false,
+                )
+            )
+        }
+        return result
+    }
+
     fun project(
         occurrences: List<CalendarOccurrence>,
         tasks: List<CalendarTaskInput> = emptyList(),
         habitReminders: List<CalendarHabitInput> = emptyList(),
+        focusSessions: List<CalendarFocusInput> = emptyList(),
         linkedTaskTitles: Map<Long, String> = emptyMap(),
         rangeStartDayKey: String,
         rangeEndDayKey: String,
@@ -119,6 +151,7 @@ object CalendarItemProjector {
             addAll(itemsFromOccurrences(occurrences, linkedTaskTitles))
             addAll(itemsFromTasks(tasks, rangeStartDayKey, rangeEndDayKey))
             addAll(itemsFromHabitReminders(habitReminders, rangeStartDayKey, rangeEndDayKey))
+            addAll(itemsFromFocusSessions(focusSessions, rangeStartDayKey, rangeEndDayKey))
         }
         return items.sortedWith(
             compareBy<CalendarItem>(

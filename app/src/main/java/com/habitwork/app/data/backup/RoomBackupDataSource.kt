@@ -83,7 +83,9 @@ class RoomBackupDataSource(
     private fun validateRows(
         tables: Map<String, List<Map<String, JsonElement>>>,
     ): Map<String, List<Map<String, JsonElement>>> {
-        if (tables.keys != BackupPayloadCodec.TABLES.toSet()) throw damaged()
+        for (name in BackupPayloadCodec.TABLES) {
+            if (name !in tables) throw damaged()
+        }
         val validated = LinkedHashMap<String, List<Map<String, JsonElement>>>()
         for (table in BackupPayloadCodec.INSERT_ORDER) {
             val rows = tables[table] ?: throw damaged()

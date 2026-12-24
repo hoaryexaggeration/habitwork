@@ -378,6 +378,82 @@ object Migrations {
         }
     }
 
+    /**
+     * Version 8 to version 9: add task link to a habit. Existing task rows
+     * keep their values; new column defaults to null.
+     */
+    val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `linkedHabitId` INTEGER")
+        }
+    }
+
+    /**
+     * Version 9 to version 10: remove the unused habit_recurrences table and
+     * the legacy alarmHour/alarmMinute columns from habits. The reminder table
+     * is the only alarm authority now. Existing rows keep all other values;
+     * alarm times already copied into habit_reminders by migration 2 to 3.
+     */
+    val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP TABLE IF EXISTS `habit_recurrences`")
+
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `habits_new` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, " +
+                    "`kind` TEXT NOT NULL, " +
+                    "`state` TEXT NOT NULL, " +
+                    "`streakStartEpochMillis` INTEGER NOT NULL, " +
+                    "`currentStreakMillis` INTEGER NOT NULL, " +
+                    "`longestStreakMillis` INTEGER NOT NULL, " +
+                    "`relapseCount` INTEGER NOT NULL, " +
+                    "`iconName` TEXT NOT NULL DEFAULT '', " +
+                    "`createdAt` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "INSERT INTO `habits_new` " +
+                    "(`id`, `name`, `kind`, `state`, `streakStartEpochMillis`, " +
+                    "`currentStreakMillis`, `longestStreakMillis`, `relapseCount`, " +
+                    "`iconName`, `createdAt`) " +
+                    "SELECT `id`, `name`, `kind`, `state`, `streakStartEpochMillis`, " +
+                    "`currentStreakMillis`, `longestStreakMillis`, `relapseCount`, " +
+                    "`iconName`, `createdAt` FROM `habits`"
+            )
+            db.execSQL("DROP TABLE `habits`")
+            db.execSQL("ALTER TABLE `habits_new` RENAME TO `habits`")
+        }
+    }
+
+    /**
+     * Version 10 to version 11: add the focus_presets table for custom saved
+     * focus presets. Old tables and rows stay unchanged. No rows are added.
+     */
+    val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `focus_presets` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`title` TEXT NOT NULL, " +
+                    "`kind` TEXT NOT NULL, " +
+                    "`focusSeconds` INTEGER NOT NULL, " +
+                    "`breakSeconds` INTEGER NOT NULL, " +
+                    "`rounds` INTEGER NOT NULL, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL)"
+            )
+        }
+    }
+
+    /**
+     * Version 11 to version 12: add task link to a focus session. Existing task
+     * rows keep their values; new column defaults to null.
+     */
+    val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `linkedFocusSessionId` INTEGER")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -386,5 +462,9 @@ object Migrations {
         MIGRATION_5_6,
         MIGRATION_6_7,
         MIGRATION_7_8,
+        MIGRATION_8_9,
+        MIGRATION_9_10,
+        MIGRATION_10_11,
+        MIGRATION_11_12,
     )
 }

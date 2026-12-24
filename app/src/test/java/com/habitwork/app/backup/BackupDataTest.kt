@@ -69,7 +69,7 @@ class BackupDataTest {
     fun codecRoundTripsAllEighteenTablesAndEmptySnapshot() = runBlocking {
         val empty = BackupPayloadCodec.encode(emptyMap(), "2026-12-23T12:00:00Z", "1.0.1")
         val decodedEmpty = BackupPayloadCodec.decodeAndValidate(empty, BackupPayloadCodec.sha256Hex(empty))
-        assertEquals(18, decodedEmpty.tables.size)
+        assertEquals(17, decodedEmpty.tables.size)
         assertTrue(decodedEmpty.tables.values.all { it.isEmpty() })
 
         val tables = LinkedHashMap<String, List<Map<String, JsonElement>>>()
@@ -80,7 +80,6 @@ class BackupDataTest {
                 "name" to kotlinx.serialization.json.JsonPrimitive("Walk"),
                 "kind" to kotlinx.serialization.json.JsonPrimitive("ROUTINE"),
                 "state" to kotlinx.serialization.json.JsonPrimitive("ACTIVE"),
-                "alarmHour" to kotlinx.serialization.json.JsonNull,
             )
         )
         tables["journal_entries"] = listOf(
@@ -93,7 +92,7 @@ class BackupDataTest {
         )
         val raw = BackupPayloadCodec.encode(tables, "2026-12-23T12:00:00Z", "1.0.1")
         val decoded = BackupPayloadCodec.decodeAndValidate(raw, BackupPayloadCodec.sha256Hex(raw))
-        assertEquals(18, decoded.tables.size)
+        assertEquals(17, decoded.tables.size)
         assertEquals(1, decoded.tables["habits"]!!.size)
         assertEquals(1, decoded.tables["journal_entries"]!!.size)
 
@@ -174,7 +173,7 @@ class BackupDataTest {
             )
         )
         val exported = dataSource.exportTables()
-        assertEquals(18, exported.size)
+        assertEquals(17, exported.size)
         assertEquals(1, exported["habits"]!!.size)
         assertEquals(1, exported["journal_entries"]!!.size)
         assertEquals(1, exported["focus_sessions"]!!.size)

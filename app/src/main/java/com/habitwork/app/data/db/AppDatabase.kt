@@ -9,7 +9,6 @@ import androidx.room.TypeConverters
 @Database(
     entities = [
         HabitEntity::class,
-        HabitRecurrenceEntity::class,
         TaskEntity::class,
         DayReviewEntity::class,
         ReviewItemEntity::class,
@@ -28,8 +27,9 @@ import androidx.room.TypeConverters
         FocusSessionEntity::class,
         JournalEntryEntity::class,
         ReviewTemplateEntity::class,
+        FocusPresetEntity::class,
     ],
-    version = 8,
+    version = 12,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -42,6 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun calendarDao(): CalendarDao
     abstract fun focusDao(): FocusDao
+    abstract fun focusPresetDao(): FocusPresetDao
     abstract fun journalDao(): JournalDao
 
     companion object {

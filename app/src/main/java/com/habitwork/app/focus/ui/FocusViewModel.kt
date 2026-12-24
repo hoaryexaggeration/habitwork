@@ -63,6 +63,7 @@ data class FocusUiState(
 
 class FocusViewModel(private val container: AppContainer) : ViewModel() {
     private val focusRepository = container.focusRepository
+    private val focusPresetRepository = container.focusPresetRepository
     private val taskRepository = container.taskRepository
     private val habitRepository = container.habitRepository
     private val elapsedProvider = container.elapsedRealtimeProvider
@@ -80,6 +81,7 @@ class FocusViewModel(private val container: AppContainer) : ViewModel() {
         observeActiveSession()
         observeTasks()
         observeHabits()
+        observeSavedPresets()
         startTicker()
     }
 
@@ -168,6 +170,16 @@ class FocusViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    private fun observeSavedPresets() {
+        viewModelScope.launch {
+            focusPresetRepository.observeAll().collect { saved ->
+                _state.update { current ->
+                    current.copy(presets = FocusPresets.all + saved)
+                }
+            }
+        }
+    }
+
     private fun startTicker() {
         viewModelScope.launch {
             var ticks = 0
@@ -231,6 +243,30 @@ class FocusViewModel(private val container: AppContainer) : ViewModel() {
                 selectedHabitId = if (config.kind == FocusSessionKind.HABIT) current.selectedHabitId else null,
                 error = null,
             )
+        }
+    }
+
+    fun savePreset(name: String) {
+        viewModelScope.launch {
+            try {
+                val current = _state.value
+                val config = buildConfig(current)
+                container.saveFocusPresetUseCase(name, config)
+                _state.update { it.copy(error = null) }
+            } catch (e: Exception) {
+                setError(e)
+            }
+        }
+    }
+
+    fun deletePreset(preset: FocusPreset) {
+        viewModelScope.launch {
+            try {
+                container.deleteFocusPresetUseCase(preset.id)
+                _state.update { it.copy(error = null) }
+            } catch (e: Exception) {
+                setError(e)
+            }
         }
     }
 

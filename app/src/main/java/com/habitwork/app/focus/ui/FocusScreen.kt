@@ -1,7 +1,11 @@
 package com.habitwork.app.focus.ui
 
+import android.app.AlarmManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,12 +98,16 @@ fun FocusScreen(
     var showCancelConfirm by remember { mutableStateOf(false) }
     var showNotificationExplanation by remember { mutableStateOf(false) }
     var startAfterPermission by remember { mutableStateOf(false) }
+    var showSavePresetDialog by remember { mutableStateOf(false) }
+    var savePresetName by remember { mutableStateOf("") }
+    var exactAlarmsAllowed by remember { mutableStateOf(canScheduleExactAlarmsFocus(context)) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> viewModel.onAppForeground()
+                Lifecycle.Event.ON_RESUME -> exactAlarmsAllowed = canScheduleExactAlarmsFocus(context)
                 Lifecycle.Event.ON_STOP -> viewModel.onAppBackground()
                 else -> Unit
             }
@@ -215,6 +223,40 @@ fun FocusScreen(
                         }
                     }
 
+                    if (!exactAlarmsAllowed) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "Exact alarms are off. Focus phase alerts can ring late.",
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        fontSize = 13.sp,
+                                    )
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        TextButton(
+                                            onClick = {
+                                                val intent = Intent(
+                                                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                                    Uri.parse("package:${context.packageName}"),
+                                                )
+                                                runCatching { context.startActivity(intent) }
+                                            },
+                                        ) {
+                                            Text("Open alarm settings")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (state.promptSessionId != null) {
                         item {
                             CompletionPromptCard(
@@ -254,6 +296,8 @@ fun FocusScreen(
                                 onRoundsText = viewModel::setRoundsText,
                                 onSelectTask = viewModel::setSelectedTask,
                                 onSelectHabit = viewModel::setSelectedHabit,
+                                onSavePreset = { showSavePresetDialog = true },
+                                onDeletePreset = viewModel::deletePreset,
                                 onStart = { requestStart() },
                             )
                         }
@@ -317,6 +361,35 @@ fun FocusScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCancelConfirm = false }) { Text("Keep going") }
+            },
+        )
+    }
+
+    if (showSavePresetDialog) {
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = { Text("Save preset") },
+            text = {
+                OutlinedTextField(
+                    value = savePresetName,
+                    onValueChange = { savePresetName = it },
+                    label = { Text("Preset name") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.savePreset(savePresetName)
+                        savePresetName = ""
+                        showSavePresetDialog = false
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePresetDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -605,6 +678,8 @@ private fun NewSessionCard(
     onRoundsText: (String) -> Unit,
     onSelectTask: (Long?) -> Unit,
     onSelectHabit: (Long?) -> Unit,
+    onSavePreset: () -> Unit,
+    onDeletePreset: (FocusPreset) -> Unit,
     onStart: () -> Unit,
 ) {
     val selectedPreset = state.presets.firstOrNull { it.id == state.selectedPresetId }
@@ -631,12 +706,32 @@ private fun NewSessionCard(
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(state.presets, key = { it.id }) { preset ->
+                    val isSaved = preset.id.startsWith("saved_")
                     FilterChip(
                         selected = state.selectedPresetId == preset.id,
                         onClick = { onSelectPreset(preset) },
                         label = { Text(preset.title) },
+                        trailingIcon = if (isSaved) {
+                            {
+                                androidx.compose.material3.IconButton(
+                                    onClick = { onDeletePreset(preset) },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = "Delete preset",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        } else null,
                     )
                 }
+            }
+            OutlinedButton(
+                onClick = onSavePreset,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Save current settings as preset")
             }
             if (selectedPreset != null) {
                 Text(
@@ -959,6 +1054,12 @@ private fun formatClock(millis: Long, roundUp: Boolean): String {
     } else {
         String.format("%02d:%02d", minutes, seconds)
     }
+}
+
+private fun canScheduleExactAlarmsFocus(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+    val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    return manager.canScheduleExactAlarms()
 }
 
 private fun formatDuration(millis: Long): String {

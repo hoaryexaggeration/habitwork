@@ -11,7 +11,6 @@ import {
 
 export const BACKUP_TABLES = [
   'habits',
-  'habit_recurrences',
   'habit_schedules',
   'habit_completions',
   'habit_relapses',
@@ -30,7 +29,10 @@ export const BACKUP_TABLES = [
   'journal_entries',
 ] as const;
 
-const ALLOWED_TABLES = new Set<string>(BACKUP_TABLES);
+const ALLOWED_TABLES = new Set<string>([
+  ...BACKUP_TABLES,
+  'habit_recurrences',
+]);
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const SUPPORTED_SCHEMA_VERSION = 1;
 

@@ -28,21 +28,6 @@ interface HabitDao {
 
     @Query("DELETE FROM habits WHERE id = :id")
     suspend fun delete(id: Long)
-
-    @Insert
-    suspend fun insertRecurrence(recurrence: HabitRecurrenceEntity)
-
-    @Query("DELETE FROM habit_recurrences WHERE habitId = :habitId")
-    suspend fun deleteRecurrences(habitId: Long)
-
-    @Query("SELECT * FROM habit_recurrences WHERE habitId = :habitId")
-    suspend fun recurrencesFor(habitId: Long): List<HabitRecurrenceEntity>
-
-    @Query("SELECT * FROM habit_recurrences")
-    fun observeRecurrences(): Flow<List<HabitRecurrenceEntity>>
-
-    @Query("SELECT * FROM habit_recurrences")
-    suspend fun recurrencesSnapshot(): List<HabitRecurrenceEntity>
 }
 
 @Dao

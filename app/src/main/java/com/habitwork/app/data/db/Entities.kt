@@ -15,8 +15,6 @@ enum class HabitKind { ABSTINENCE, ROUTINE }
 
 enum class HabitState { ACTIVE, RELAPSED }
 
-enum class TriggerType { HABIT }
-
 enum class TaskStatus { PENDING, DONE, SKIPPED }
 
 enum class ReviewItemStatus { PENDING, DONE, MISSED }
@@ -31,21 +29,9 @@ data class HabitEntity(
     val currentStreakMillis: Long = 0,
     val longestStreakMillis: Long = 0,
     val relapseCount: Int = 0,
-    val alarmHour: Int? = null,
-    val alarmMinute: Int? = null,
     @ColumnInfo(defaultValue = "''")
     val iconName: String = "",
     val createdAt: LocalDateTime = AppClock.provider.nowLocalDateTime(),
-)
-
-@Entity(tableName = "habit_recurrences")
-data class HabitRecurrenceEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val habitId: Long,
-    val triggerType: TriggerType = TriggerType.HABIT,
-    val hourOfDay: Int,
-    val minute: Int = 0,
-    val dayOfWeek: Int? = null,
 )
 
 @Entity(tableName = "tasks")
@@ -79,6 +65,8 @@ data class TaskEntity(
     @ColumnInfo(defaultValue = "''")
     val recurrenceWeekdays: String = "",
     val recurrenceSeriesId: String? = null,
+    val linkedHabitId: Long? = null,
+    val linkedFocusSessionId: Long? = null,
 )
 
 @Entity(tableName = "task_lists")

@@ -12,13 +12,11 @@ import com.habitwork.app.data.db.AccountabilityContactEntity
 import com.habitwork.app.data.db.DayReviewEntity
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.data.db.HabitRecurrenceEntity
 import com.habitwork.app.data.db.HabitState
 import com.habitwork.app.data.db.ReviewItemEntity
 import com.habitwork.app.data.db.ReviewItemStatus
 import com.habitwork.app.data.db.TaskEntity
 import com.habitwork.app.data.db.TaskStatus
-import com.habitwork.app.data.db.TriggerType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -68,8 +66,6 @@ class RepositoryBaselineTest {
                 state = HabitState.ACTIVE,
                 streakStartEpochMillis = 1780000000000L,
                 currentStreakMillis = 1780000000000L,
-                alarmHour = 8,
-                alarmMinute = 30
             )
         )
         assertTrue(id > 0)
@@ -79,15 +75,8 @@ class RepositoryBaselineTest {
         repository.updateHabit(repository.getHabit(id)!!.copy(name = "No sweets"))
         assertEquals("No sweets", repository.getHabit(id)?.name)
 
-        repository.insertRecurrence(
-            HabitRecurrenceEntity(habitId = id, triggerType = TriggerType.HABIT, hourOfDay = 8, minute = 30)
-        )
-        assertEquals(1, repository.getRecurrencesForHabit(id).size)
-        assertEquals(1, repository.getAllRecurrencesSnapshot().size)
-
         repository.deleteHabit(id)
         assertNull(repository.getHabit(id))
-        assertEquals(0, repository.getRecurrencesForHabit(id).size)
         assertEquals(0, repository.allHabits.first().size)
     }
 

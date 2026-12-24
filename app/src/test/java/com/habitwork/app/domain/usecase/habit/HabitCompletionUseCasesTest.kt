@@ -3,7 +3,6 @@ package com.habitwork.app.domain.usecase.habit
 import com.habitwork.app.core.time.FixedTimeProvider
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
-import com.habitwork.app.data.db.HabitRecurrenceEntity
 import com.habitwork.app.data.db.HabitScheduleEntity
 import com.habitwork.app.data.db.HabitState
 import com.habitwork.app.domain.habit.CompletionSource
@@ -33,7 +32,6 @@ class HabitCompletionUseCasesTest {
         val habits = linkedMapOf<Long, HabitEntity>()
 
         override val allHabits: Flow<List<HabitEntity>> = MutableStateFlow(emptyList())
-        override val allRecurrences: Flow<List<HabitRecurrenceEntity>> = MutableStateFlow(emptyList())
 
         override suspend fun getHabit(id: Long): HabitEntity? = habits[id]
 
@@ -50,13 +48,10 @@ class HabitCompletionUseCasesTest {
             habits.remove(id)
         }
 
-        override suspend fun insertRecurrence(recurrence: HabitRecurrenceEntity) = Unit
 
-        override suspend fun getRecurrencesForHabit(habitId: Long): List<HabitRecurrenceEntity> = emptyList()
 
         override suspend fun getAllHabitsSnapshot(): List<HabitEntity> = habits.values.toList()
 
-        override suspend fun getAllRecurrencesSnapshot(): List<HabitRecurrenceEntity> = emptyList()
     }
 
     private fun habit(id: Long, kind: HabitKind = HabitKind.ROUTINE) = HabitEntity(

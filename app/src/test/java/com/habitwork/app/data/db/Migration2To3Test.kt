@@ -89,7 +89,7 @@ class Migration2To3Test {
         val room = openCurrentDatabase()
         try {
             assertEquals(
-                 8,
+                 12,
                 room.openHelper.readableDatabase.query("PRAGMA user_version").use {
                     it.moveToFirst()
                     it.getInt(0)
@@ -98,9 +98,7 @@ class Migration2To3Test {
             val habits = room.habitDao().allSnapshot().associateBy { it.id }
             assertEquals(3, habits.size)
             assertEquals("No sugar", habits.getValue(1L).name)
-            assertEquals(8, habits.getValue(1L).alarmHour)
             assertEquals(HabitState.RELAPSED, habits.getValue(2L).state)
-            assertNull(habits.getValue(2L).alarmHour)
 
             val schedules = room.habitHistoryDao().schedulesFor(2L).single()
             assertEquals(ScheduleKind.WEEKDAYS, schedules.kind)
@@ -131,7 +129,7 @@ class Migration2To3Test {
         val reopened = openCurrentDatabase()
         try {
             assertEquals(2, reopened.reminderDao().allSnapshot().size)
-            assertEquals(8, reopened.openHelper.readableDatabase.query("PRAGMA user_version").use {
+            assertEquals(12, reopened.openHelper.readableDatabase.query("PRAGMA user_version").use {
                 it.moveToFirst()
                 it.getInt(0)
             })

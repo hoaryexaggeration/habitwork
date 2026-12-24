@@ -6,32 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.habitwork.app.core.time.AppClock
-import com.habitwork.app.data.db.HabitEntity
-import com.habitwork.app.util.HabitUtils
 import java.util.concurrent.TimeUnit
 
 object AlarmManagerHelper {
 
     private const val SNOOZE_REQUEST_OFFSET = 10000
-
-    fun scheduleHabitAlarms(context: Context, habits: List<HabitEntity>) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-        habits.forEach { habit ->
-            if (habit.id > 0 && HabitUtils.shouldTriggerAlarm(habit)) {
-                scheduleSingleAlarm(context, alarmManager, habit)
-            }
-        }
-    }
-
-    private fun scheduleSingleAlarm(context: Context, alarmManager: AlarmManager, habit: HabitEntity) {
-        if (habit.id <= 0) return
-        val alarmTime = HabitUtils.getNextAlarmTime(habit) ?: return
-        val triggerAtMillis = alarmTime.atZone(AppClock.provider.zoneId()).toInstant().toEpochMilli()
-        val pendingIntent = mainPendingIntent(context, habit.id, habit.name)
-
-        setExactAlarm(alarmManager, triggerAtMillis, pendingIntent)
-    }
 
     fun cancelHabitAlarm(context: Context, habitId: Long) {
         if (habitId <= 0) return
