@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
@@ -66,6 +67,8 @@ private val AccountRed = Color(0xFFEF4444)
 fun AccountScreen(
     onBack: () -> Unit,
     onOpenFriends: () -> Unit = {},
+    fromBackup: Boolean = false,
+    onOpenBackup: () -> Unit = {},
     viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -141,6 +144,23 @@ fun AccountScreen(
                                 color = AccountRed,
                                 onDismiss = viewModel::clearMessage,
                             )
+                        }
+                    }
+
+                    if (fromBackup && !state.signedIn) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = AccountBlue.copy(alpha = 0.16f),
+                            ) {
+                                Text(
+                                    text = "Sign in to turn on cloud backup. Only this account can restore your data.",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
                         }
                     }
 
@@ -230,11 +250,27 @@ fun AccountScreen(
                                         onCheckedChange = { viewModel.updatePrivacy(discoverable = null, showBio = null, allowRequests = it) },
                                     )
                                     Text(
-                                        text = "HabitWork does not upload your habits, tasks, journal, calendar, focus or review data.",
+                                        text = "HabitWork does not upload your habits, tasks, journal, calendar, focus or review data unless you turn on cloud backup.",
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                            }
+                        }
+                        item {
+                            OutlinedButton(
+                                onClick = onOpenBackup,
+                                enabled = !state.isBusy,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Cloud,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Cloud backup", fontWeight = FontWeight.Bold)
                             }
                         }
                         item {
@@ -267,7 +303,7 @@ fun AccountScreen(
                                         color = AccountRed,
                                     )
                                     Text(
-                                        text = "Your sessions end, pending requests, friends and blocks are removed, and your profile disappears from search. Local data on this phone stays as it is.",
+                                        text = "Your sessions end, pending requests, friends and blocks are removed, and your profile disappears from search. Your cloud backup is deleted. Local data on this phone stays as it is.",
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -683,7 +719,7 @@ private fun DeleteAccountDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "This cannot be undone. Enter your password and type DELETE to confirm.",
+                    text = "This cannot be undone. Your cloud backup is deleted. Local data on this phone stays as it is. Enter your password and type DELETE to confirm.",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

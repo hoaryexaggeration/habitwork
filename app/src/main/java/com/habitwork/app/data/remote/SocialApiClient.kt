@@ -18,6 +18,12 @@ import java.io.IOException
  * retries one time after a single token refresh on 401, and maps every
  * failure to [SocialApiException]. Tokens are never logged.
  */
+data class RawApiResponse(
+    val status: Int,
+    val body: ByteArray,
+    val headers: Map<String, String>,
+)
+
 class SocialApiClient(
     baseUrl: String,
     private val httpClient: OkHttpClient,
@@ -40,8 +46,85 @@ class SocialApiClient(
     suspend fun patch(path: String, body: String, auth: Boolean = true): String =
         execute("PATCH", path, body, auth)
 
+    suspend fun put(path: String, body: String, auth: Boolean = true): String =
+        execute("PUT", path, body, auth)
+
     suspend fun delete(path: String, body: String? = null, auth: Boolean = true): String =
         execute("DELETE", path, body, auth)
+
+    /** Raw request used by cloud backup to keep exact bytes and read response headers. */
+    suspend fun rawRequest(
+        method: String,
+        path: String,
+        body: ByteArray? = null,
+        headers: Map<String, String> = emptyMap(),
+        auth: Boolean = true,
+    ): RawApiResponse {
+        val session = tokenStore.session.value
+        if (auth && session == null) {
+            throw SocialApiException("NOT_SIGNED_IN", "Sign in to use this feature.")
+        }
+        val first = sendRaw(method, path, body, headers, if (auth) session?.accessToken else null)
+        if (first.status == 401 && auth) {
+            val failedToken = session?.accessToken
+            if (refreshTokenOnce(failedToken)) {
+                return sendRaw(method, path, body, headers, tokenStore.session.value?.accessToken)
+            }
+            tokenStore.clear()
+            throw SocialApiException(
+                "SESSION_EXPIRED",
+                "Your session expired. Sign in again.",
+                httpStatus = 401,
+            )
+        }
+        return first
+    }
+
+    private suspend fun sendRaw(
+        method: String,
+        path: String,
+        body: ByteArray?,
+        headers: Map<String, String>,
+        accessToken: String?,
+    ): RawApiResponse {
+        val builder = Request.Builder()
+            .url(apiBase + path)
+            .header("Accept", "application/json")
+            .header("User-Agent", "HabitWork-Android")
+        for ((key, value) in headers) {
+            builder.header(key, value)
+        }
+        if (accessToken != null) {
+            builder.header("Authorization", "Bearer $accessToken")
+        }
+        when (method) {
+            "GET" -> builder.get()
+            "DELETE" -> {
+                if (body != null) {
+                    builder.delete(body.toRequestBody(JSON_MEDIA))
+                } else {
+                    builder.delete()
+                }
+            }
+            else -> builder.method(method, (body ?: ByteArray(0)).toRequestBody(JSON_MEDIA))
+        }
+        return try {
+            withContext(Dispatchers.IO) {
+                httpClient.newCall(builder.build()).execute().use { response ->
+                    val bytes = response.body?.bytes() ?: ByteArray(0)
+                    val responseHeaders = response.headers.names().associateWith { name ->
+                        response.header(name).orEmpty()
+                    }
+                    RawApiResponse(response.code, bytes, responseHeaders)
+                }
+            }
+        } catch (_: IOException) {
+            throw SocialApiException(
+                "OFFLINE",
+                "You are offline. Check your connection and try again.",
+            )
+        }
+    }
 
     private suspend fun execute(
         method: String,
@@ -126,6 +209,7 @@ class SocialApiClient(
                 val methodToken = when (method) {
                     "POST" -> "POST"
                     "PATCH" -> "PATCH"
+                    "PUT" -> "PUT"
                     else -> method
                 }
                 builder.method(

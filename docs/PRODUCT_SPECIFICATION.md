@@ -9,7 +9,7 @@ HabitWork is a local-first Android personal development and productivity applica
 3. Trustworthy progress: streaks and analytics are calculated from transparent history and schedules.
 4. Low-friction capture: adding a task, habit or reflection should be quick.
 5. Encouraging, not punitive: missed days and relapse are handled constructively.
-6. Privacy by default: private habits and journal entries are not social by default.
+6. Privacy by default: private habits and journal entries are not social by default. Cloud backup of local data is opt-in and off by default.
 7. Native Android: use Kotlin and Android platform APIs.
 
 ## User capabilities — target state

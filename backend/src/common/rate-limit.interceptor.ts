@@ -18,10 +18,17 @@ export class RateLimitInterceptor implements NestInterceptor {
       const ip = req.ip || req.socket?.remoteAddress || 'unknown';
       this.limiter.consume(`ip:${ip}:${path}`, limits.authPerMinute);
     } else if (req.userId) {
+      const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
       const isSocialWrite =
         (path === '/api/v1/friends/requests' && req.method === 'POST') ||
-        (path === '/api/v1/reports' && req.method === 'POST');
-      if (isSocialWrite) {
+        (path === '/api/v1/reports' && req.method === 'POST') ||
+        (isWrite && path.startsWith('/api/v1/challenges')) ||
+        (isWrite && path.startsWith('/api/v1/feed')) ||
+        (isWrite && path.startsWith('/api/v1/nudges'));
+      const isBackupUpload = path === '/api/v1/backup' && req.method === 'PUT';
+      if (isBackupUpload) {
+        this.limiter.consume(`user:${req.userId}:backup`, limits.backupPerMinute);
+      } else if (isSocialWrite) {
         this.limiter.consume(`user:${req.userId}:social`, limits.socialPerMinute);
       } else {
         this.limiter.consume(`user:${req.userId}:default`, limits.defaultPerMinute);

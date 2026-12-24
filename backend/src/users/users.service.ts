@@ -89,6 +89,20 @@ export class UsersService {
     const now = new Date();
     const suffix = userId.replace(/-/g, '').slice(0, 16);
     await this.prisma.$transaction([
+      this.prisma.backupSnapshot.deleteMany({ where: { userId } }),
+      this.prisma.challenge.deleteMany({ where: { creatorId: userId } }),
+      this.prisma.nudge.deleteMany({
+        where: { OR: [{ fromUserId: userId }, { toUserId: userId }] },
+      }),
+      this.prisma.eventReaction.deleteMany({ where: { userId } }),
+      this.prisma.activityEvent.deleteMany({
+        where: { OR: [{ actorId: userId }, { targetUserId: userId }] },
+      }),
+      this.prisma.challengeCheckIn.deleteMany({ where: { userId } }),
+      this.prisma.challengeInvite.deleteMany({
+        where: { OR: [{ fromUserId: userId }, { toUserId: userId }] },
+      }),
+      this.prisma.challengeMember.deleteMany({ where: { userId } }),
       this.prisma.userSession.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: now },

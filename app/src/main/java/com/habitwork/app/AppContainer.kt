@@ -1,7 +1,10 @@
 package com.habitwork.app
 
 import android.content.Context
+import android.os.Build
+import androidx.room.InvalidationTracker
 import com.habitwork.app.alarm.AndroidReminderScheduler
+import com.habitwork.app.alarm.BootReceiver
 import com.habitwork.app.alarm.AndroidCalendarReminderScheduler
 import com.habitwork.app.alarm.AndroidFocusTimerScheduler
 import com.habitwork.app.alarm.AndroidTaskReminderScheduler
@@ -20,10 +23,17 @@ import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
 import com.habitwork.app.data.repository.RoomCalendarRepository
 import com.habitwork.app.data.repository.RoomFocusRepository
 import com.habitwork.app.data.repository.RoomJournalRepository
+import com.habitwork.app.data.backup.BackupApi
+import com.habitwork.app.data.backup.BackupPayloadCodec
+import com.habitwork.app.data.backup.BackupPreferences
+import com.habitwork.app.data.backup.RoomBackupDataSource
+import com.habitwork.app.work.WorkManagerBackupScheduler
 import com.habitwork.app.data.remote.KeystoreTokenStore
 import com.habitwork.app.data.remote.RemoteSocialRepository
 import com.habitwork.app.data.remote.SocialApiClient
 import com.habitwork.app.data.remote.TokenStore
+import com.habitwork.app.data.repository.RemoteBackupRepository
+import com.habitwork.app.domain.repository.BackupRepository
 import com.habitwork.app.data.repository.SharedPreferencesJournalSettingsRepository
 import com.habitwork.app.domain.repository.SocialRepository
 import com.habitwork.app.domain.reminder.ReminderScheduler
@@ -93,6 +103,10 @@ import com.habitwork.app.domain.usecase.journal.EnsureDefaultTemplatesUseCase
 import com.habitwork.app.domain.usecase.journal.SaveReviewTemplateUseCase
 import com.habitwork.app.domain.usecase.journal.SearchJournalHistoryUseCase
 import com.habitwork.app.domain.usecase.journal.UpdateJournalEntryUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -133,10 +147,26 @@ class AppContainer(
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()
+    private val socialApiClient: SocialApiClient =
+        SocialApiClient(BuildConfig.API_BASE_URL, socialHttpClient, socialTokenStore)
     val socialRepository: SocialRepository = RemoteSocialRepository(
-        api = SocialApiClient(BuildConfig.API_BASE_URL, socialHttpClient, socialTokenStore),
+        api = socialApiClient,
         tokenStore = socialTokenStore,
         baseUrl = BuildConfig.API_BASE_URL,
+    )
+
+    // Phase 09 cloud backup. Off by default; no upload until the user opts in.
+    val backupRepository: BackupRepository = RemoteBackupRepository(
+        dataSource = RoomBackupDataSource(database),
+        preferences = BackupPreferences(appContext),
+        api = BackupApi(socialApiClient),
+        tokenStore = socialTokenStore,
+        scheduler = WorkManagerBackupScheduler(appContext),
+        appVersion = BuildConfig.VERSION_NAME,
+        deviceLabel = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+            .ifEmpty { "Android device" }
+            .take(100),
+        onAfterRestore = { BootReceiver.rescheduleAll(this) },
     )
 
     val reminderScheduler: ReminderScheduler = AndroidReminderScheduler(
@@ -286,6 +316,19 @@ class AppContainer(
     val resolveFocusPromptUseCase = ResolveFocusPromptUseCase(focusRepository)
     val getFocusStatisticsUseCase = GetFocusStatisticsUseCase(focusRepository, timeProvider)
     val getFocusPresetsUseCase = GetFocusPresetsUseCase()
+
+    init {
+        // Mark backup dirty after local changes in backed-up tables. The
+        // observer only schedules work when backup is ON for the signed-in user.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        database.invalidationTracker.addObserver(
+            object : InvalidationTracker.Observer(BackupPayloadCodec.INSERT_ORDER.toTypedArray()) {
+                override fun onInvalidated(tables: Set<String>) {
+                    scope.launch { backupRepository.markDirtyAndSchedule() }
+                }
+            }
+        )
+    }
 
     val addJournalEntryUseCase = AddJournalEntryUseCase(journalRepository, timeProvider)
     val updateJournalEntryUseCase = UpdateJournalEntryUseCase(journalRepository, timeProvider)

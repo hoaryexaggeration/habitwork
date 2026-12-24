@@ -2,10 +2,19 @@ package com.habitwork.app.domain.repository
 
 import com.habitwork.app.domain.social.AccountSnapshot
 import com.habitwork.app.domain.social.BlockedUser
+import com.habitwork.app.domain.social.ChallengeDetail
+import com.habitwork.app.domain.social.ChallengeInvite
+import com.habitwork.app.domain.social.ChallengeSummary
+import com.habitwork.app.domain.social.ChallengeVisibility
+import com.habitwork.app.domain.social.CheckInResult
+import com.habitwork.app.domain.social.FeedEvent
 import com.habitwork.app.domain.social.FriendRequests
 import com.habitwork.app.domain.social.FriendSummary
+import com.habitwork.app.domain.social.Nudge
+import com.habitwork.app.domain.social.NudgeInbox
 import com.habitwork.app.domain.social.PrivacySettings
 import com.habitwork.app.domain.social.PublicUser
+import com.habitwork.app.domain.social.ReactionType
 import com.habitwork.app.domain.social.ReportReason
 import com.habitwork.app.domain.social.SentRequest
 import com.habitwork.app.domain.social.SocialSession
@@ -61,4 +70,32 @@ interface SocialRepository {
     suspend fun blockUser(userId: String)
     suspend fun unblockUser(userId: String)
     suspend fun reportUser(userId: String, reason: ReportReason, note: String?)
+
+    // Phase 09 challenges, feed and nudges.
+    suspend fun createChallenge(
+        title: String,
+        description: String?,
+        durationDays: Int,
+        visibility: ChallengeVisibility,
+    ): ChallengeDetail
+
+    suspend fun listMyChallenges(): List<ChallengeSummary>
+    suspend fun discoverChallenges(query: String? = null): List<ChallengeSummary>
+    suspend fun listChallengeInvites(): List<ChallengeInvite>
+    suspend fun getChallenge(challengeId: String): ChallengeDetail
+    suspend fun joinChallenge(challengeId: String): ChallengeDetail
+    suspend fun leaveChallenge(challengeId: String)
+    suspend fun deleteChallenge(challengeId: String)
+    suspend fun inviteToChallenge(challengeId: String, username: String): ChallengeInvite
+    suspend fun acceptChallengeInvite(inviteId: String): ChallengeDetail
+    suspend fun declineChallengeInvite(inviteId: String)
+    suspend fun cancelChallengeInvite(inviteId: String)
+    suspend fun checkIn(challengeId: String, dayKey: String): CheckInResult
+    suspend fun nudgeMember(challengeId: String, toUserId: String): Nudge
+    suspend fun getFeed(limit: Int = 50, before: String? = null): List<FeedEvent>
+    suspend fun setReaction(eventId: String, reaction: ReactionType): FeedEvent
+    suspend fun removeReaction(eventId: String)
+    suspend fun listNudges(): NudgeInbox
+    suspend fun markNudgeRead(nudgeId: String)
+    suspend fun markAllNudgesRead()
 }

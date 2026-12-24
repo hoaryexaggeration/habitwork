@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
-import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
@@ -33,6 +33,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.habitwork.app.account.ui.AccountScreen
+import com.habitwork.app.backup.ui.BackupScreen
+import com.habitwork.app.backup.ui.BackupUploadScreen
+import com.habitwork.app.backup.ui.RestoreScreen
 import com.habitwork.app.analytics.ui.AnalyticsScreen
 import com.habitwork.app.calendar.ui.CalendarScreen
 import com.habitwork.app.friends.ui.FriendsScreen
@@ -42,6 +45,8 @@ import com.habitwork.app.home.ui.HomeScreen
 import com.habitwork.app.planner.ui.PlannerScreen
 import com.habitwork.app.profile.ui.ProfileScreen
 import com.habitwork.app.review.ui.ReviewScreen
+import com.habitwork.app.social.ui.ChallengeDetailScreen
+import com.habitwork.app.social.ui.SocialScreen
 import com.habitwork.app.streaks.ui.StreaksScreen
 import com.habitwork.app.ui.components.AnimatedTabIcon
 import com.habitwork.app.ui.theme.HabitWorkTheme
@@ -66,7 +71,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Default.Home),
     PLANNER("planner", "Planner", Icons.AutoMirrored.Filled.EventNote),
     FOCUS("focus", "Focus", Icons.Default.PlayArrow),
-    REVIEW("review", "Review", Icons.Default.Checklist)
+    SOCIAL("social", "Social", Icons.Default.Groups)
 }
 
 const val CALENDAR_ROUTE = "calendar"
@@ -74,9 +79,16 @@ const val ANALYTICS_ROUTE = "analytics"
 
 const val STREAKS_ROUTE = "streaks"
 const val PROFILE_ROUTE = "profile"
-const val ACCOUNT_ROUTE = "account"
+const val ACCOUNT_ROUTE = "account?fromBackup={fromBackup}"
+const val BACKUP_ROUTE = "backup"
+const val BACKUP_UPLOAD_ROUTE = "backup/upload?overwrite={overwrite}"
+const val RESTORE_ROUTE = "backup/restore"
+private const val ACCOUNT_ROUTE_PATTERN = "account?fromBackup={fromBackup}"
+private fun accountRoute(fromBackup: Boolean = false) = "account?fromBackup=$fromBackup"
 const val FRIENDS_ROUTE = "friends"
 const val ALLIES_ROUTE = "allies"
+const val REVIEW_ROUTE = "review"
+const val CHALLENGE_ROUTE = "challenge/{challengeId}"
 private const val ALLIES_ROUTE_PATTERN = "allies?add={add}"
 
 @Composable
@@ -125,6 +137,11 @@ fun HabitWorkNavHost() {
                             launchSingleTop = true
                         }
                     },
+                    onOpenReview = {
+                        navController.navigate(REVIEW_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable(ANALYTICS_ROUTE) {
@@ -135,7 +152,32 @@ fun HabitWorkNavHost() {
                 CalendarScreen(onBack = { navController.popBackStack() })
             }
             composable(Tab.FOCUS.route) { FocusScreen() }
-            composable(Tab.REVIEW.route) { ReviewScreen() }
+            composable(Tab.SOCIAL.route) {
+                SocialScreen(
+                    onOpenAccount = {
+                        navController.navigate(accountRoute()) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenChallenge = { challengeId ->
+                        navController.navigate("challenge/${android.net.Uri.encode(challengeId)}") {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(REVIEW_ROUTE) {
+                ReviewScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = CHALLENGE_ROUTE,
+                arguments = listOf(navArgument("challengeId") { type = NavType.StringType }),
+            ) { entry ->
+                ChallengeDetailScreen(
+                    challengeId = entry.arguments?.getString("challengeId").orEmpty(),
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(STREAKS_ROUTE) {
                 StreaksScreen(onBack = { navController.popBackStack() })
             }
@@ -158,23 +200,113 @@ fun HabitWorkNavHost() {
                         }
                     },
                     onOpenAccount = {
-                        navController.navigate(ACCOUNT_ROUTE) {
+                        navController.navigate(accountRoute()) {
                             launchSingleTop = true
                         }
                     },
                     onOpenFriends = {
                         navController.navigate(FRIENDS_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenReview = {
+                        navController.navigate(REVIEW_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenBackup = {
+                        navController.navigate(BACKUP_ROUTE) {
                             launchSingleTop = true
                         }
                     },
                 )
             }
-            composable(ACCOUNT_ROUTE) {
+            composable(
+                route = ACCOUNT_ROUTE,
+                arguments = listOf(
+                    navArgument("fromBackup") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    }
+                )
+            ) { entry ->
                 AccountScreen(
                     onBack = { navController.popBackStack() },
+                    fromBackup = entry.arguments?.getBoolean("fromBackup") ?: false,
                     onOpenFriends = {
                         navController.navigate(FRIENDS_ROUTE) {
                             launchSingleTop = true
+                        }
+                    },
+                    onOpenBackup = {
+                        navController.navigate(BACKUP_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(BACKUP_ROUTE) {
+                BackupScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenAccount = {
+                        navController.navigate(accountRoute(fromBackup = true)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenUpload = { overwrite ->
+                        navController.navigate("backup/upload?overwrite=$overwrite") {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenRestore = {
+                        navController.navigate(RESTORE_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(
+                route = BACKUP_UPLOAD_ROUTE,
+                arguments = listOf(
+                    navArgument("overwrite") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    }
+                )
+            ) { entry ->
+                BackupUploadScreen(
+                    overwrite = entry.arguments?.getBoolean("overwrite") ?: false,
+                    onBack = { navController.popBackStack() },
+                    onOpenRestore = {
+                        navController.navigate(RESTORE_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenAccount = {
+                        navController.navigate(accountRoute(fromBackup = true)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onDone = { navController.popBackStack() },
+                )
+            }
+            composable(RESTORE_ROUTE) {
+                RestoreScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenAccount = {
+                        navController.navigate(accountRoute(fromBackup = true)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onTurnOnBackup = {
+                        navController.navigate(BACKUP_ROUTE) {
+                            popUpTo(BACKUP_ROUTE) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onDone = {
+                        if (!navController.popBackStack(PROFILE_ROUTE, false)) {
+                            navController.popBackStack()
                         }
                     },
                 )
@@ -183,7 +315,7 @@ fun HabitWorkNavHost() {
                 FriendsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenAccount = {
-                        navController.navigate(ACCOUNT_ROUTE) {
+                        navController.navigate(accountRoute()) {
                             launchSingleTop = true
                         }
                     },
@@ -247,5 +379,5 @@ private fun tabColors(tab: Tab): List<Color> = when (tab) {
     Tab.PLANNER -> listOf(Color(0xFF4D8BFF), Color(0xFF22D3EE))
 
     Tab.FOCUS -> listOf(Color(0xFFA77BFF), Color(0xFFFF5C8A))
-    Tab.REVIEW -> listOf(Color(0xFFFF5C8A), Color(0xFFFF9F1C))
+    Tab.SOCIAL -> listOf(Color(0xFF22C55E), Color(0xFF22D3EE))
 }

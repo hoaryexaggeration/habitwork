@@ -104,6 +104,7 @@ private val ReviewGreen = Color(0xFF22C55E)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(
+    onBack: (() -> Unit)? = null,
     viewModel: ReviewViewModel = viewModel(factory = ReviewViewModel.Factory)
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -139,6 +140,16 @@ fun ReviewScreen(
             topBar = {
                 TopAppBar(
                     title = { Text("Day Review", fontWeight = FontWeight.ExtraBold) },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                )
+                            }
+                        }
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,

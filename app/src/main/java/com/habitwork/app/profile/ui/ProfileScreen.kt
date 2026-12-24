@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -73,6 +74,8 @@ fun ProfileScreen(
     onOpenAnalytics: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
     onOpenFriends: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -256,6 +259,28 @@ fun ProfileScreen(
                                 )
                             }
                         }
+                    }
+
+                    item {
+                        DuolingoButton(
+                            text = "Cloud backup",
+                            onClick = onOpenBackup,
+                            leadingIcon = Icons.Default.Cloud,
+                            containerColor = ProfileBlue,
+                            contentColor = Color.White,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    item {
+                        DuolingoButton(
+                            text = "Open day review",
+                            onClick = onOpenReview,
+                            leadingIcon = Icons.Default.Checklist,
+                            containerColor = ProfilePink,
+                            contentColor = Color.White,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
 
                     item {

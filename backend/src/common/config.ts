@@ -22,6 +22,7 @@ export function rateLimits() {
   return {
     authPerMinute: num('RATE_LIMIT_AUTH_PER_MINUTE', 10),
     socialPerMinute: num('RATE_LIMIT_SOCIAL_PER_MINUTE', 30),
+    backupPerMinute: num('RATE_LIMIT_BACKUP_PER_MINUTE', 10),
     defaultPerMinute: num('RATE_LIMIT_DEFAULT_PER_MINUTE', 120),
   };
 }

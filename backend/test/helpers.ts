@@ -24,6 +24,14 @@ export function resetEnv() {
 
 export async function cleanDb(app: INestApplication) {
   const prisma = app.get(PrismaService);
+  await prisma.backupSnapshot.deleteMany();
+  await prisma.nudge.deleteMany();
+  await prisma.eventReaction.deleteMany();
+  await prisma.activityEvent.deleteMany();
+  await prisma.challengeCheckIn.deleteMany();
+  await prisma.challengeInvite.deleteMany();
+  await prisma.challengeMember.deleteMany();
+  await prisma.challenge.deleteMany();
   await prisma.report.deleteMany();
   await prisma.block.deleteMany();
   await prisma.friendship.deleteMany();

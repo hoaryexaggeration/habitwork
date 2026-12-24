@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Flag
@@ -84,6 +85,7 @@ fun HomeScreen(
     onOpenPlanner: () -> Unit,
     onOpenCalendar: () -> Unit = {},
     onOpenAnalytics: () -> Unit = {},
+    onOpenReview: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -107,6 +109,7 @@ fun HomeScreen(
                 onOpenProfile = onOpenProfile,
                 onOpenStreaks = onOpenStreaks,
                 onOpenCalendar = onOpenCalendar,
+                onOpenReview = onOpenReview,
             )
 
             if (state.isLoading) {
@@ -275,6 +278,7 @@ private fun HomeTopBar(
     onOpenProfile: () -> Unit,
     onOpenStreaks: () -> Unit,
     onOpenCalendar: () -> Unit,
+    onOpenReview: () -> Unit = {},
 ) {
     val transition = rememberInfiniteTransition(label = "home_fire")
     val fireScale by transition.animateFloat(
@@ -317,6 +321,29 @@ private fun HomeTopBar(
             }
         }
         Spacer(Modifier.weight(1f))
+        Surface(
+            onClick = onOpenReview,
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.linearGradient(listOf(HomePurple, HomePink))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Checklist,
+                    contentDescription = "Day Review",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
         Surface(
             onClick = onOpenCalendar,
             shape = CircleShape,

@@ -144,7 +144,9 @@ Every error response uses the same body:
 ## Privacy rules
 
 - No habit, task, calendar, focus, review or journal data is sent to or
-  stored on the server in Phase 08.
+  stored on the server unless the user turns on cloud backup (Phase 09).
+  Cloud backup is off by default, opt-in per account and stored only in the
+  user's own backup snapshot. Local Allies contacts are never uploaded.
 - Search never returns hidden or blocked users.
 - Block works in both directions: neither user can find or request the other.
 - Profile bio is hidden unless the owner enables `showBio`.

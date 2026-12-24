@@ -13,7 +13,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('HttpError');
 
   catch(exception: unknown, host: ArgumentsHost) {
-    const res = host.switchToHttp().getResponse();
+    const ctx = host.switchToHttp();
+    const res = ctx.getResponse();
+    const req = ctx.getRequest();
+    const err = exception as any;
+    if (err?.type === 'entity.too.large' || err?.status === 413) {
+      return res.status(413).json({
+        error: {
+          code: 'BACKUP_TOO_LARGE',
+          message: 'Your backup is larger than the 10 MB limit.',
+        },
+      });
+    }
+    if (err?.type === 'entity.parse.failed') {
+      const isBackup = req?.method === 'PUT' && String(req?.originalUrl || req?.url || '').startsWith('/api/v1/backup');
+      return res.status(isBackup ? 422 : 400).json({
+        error: {
+          code: isBackup ? 'BACKUP_INVALID' : 'VALIDATION_ERROR',
+          message: isBackup
+            ? 'HabitWork could not prepare this backup. The cloud copy did not change.'
+            : 'Request body is not valid JSON.',
+        },
+      });
+    }
 
     if (exception instanceof AppError) {
       if (exception.extraHeaders) {
@@ -26,6 +48,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           code: exception.code,
           message: exception.message,
           ...(exception.field ? { field: exception.field } : {}),
+          ...(exception.details ?? {}),
         },
       });
     }
