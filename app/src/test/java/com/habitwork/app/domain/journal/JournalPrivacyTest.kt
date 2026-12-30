@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.habitwork.app.TestApplication
+import com.habitwork.app.TestJournalCipher
 import com.habitwork.app.core.time.FixedTimeProvider
 import com.habitwork.app.data.db.AccountabilityContactEntity
 import com.habitwork.app.data.db.AppDatabase
@@ -110,7 +111,7 @@ class JournalPrivacyTest {
         val habitBefore = db.habitDao().byId(habitId)!!
 
         val settings = SharedPreferencesJournalSettingsRepository(context)
-        val journalRepository = RoomJournalRepository(db, settings, time)
+        val journalRepository = RoomJournalRepository(db, settings, time, TestJournalCipher.create())
         val secretTitle = "SECRET-TITLE-42"
         val secretBody = "SECRET-BODY-42 private thoughts"
         val journalId = AddJournalEntryUseCase(journalRepository, time)(
@@ -121,7 +122,12 @@ class JournalPrivacyTest {
 
         // The journal entry exists only in the journal table.
         assertEquals(secretBody, journalRepository.getEntry(journalId)!!.body)
+        val rawJournal = db.journalDao().allSnapshot().single()
         assertEquals(1, db.journalDao().allSnapshot().size)
+        assertFalse(rawJournal.title.contains("SECRET"))
+        assertFalse(rawJournal.body.contains("SECRET"))
+        assertTrue(JournalCipherFormat.isEncrypted(rawJournal.title))
+        assertTrue(JournalCipherFormat.isEncrypted(rawJournal.body))
 
         // Other feature rows are unchanged and contain no journal text.
         assertEquals(taskBefore, db.taskDao().byId(taskId))

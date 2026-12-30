@@ -1,6 +1,5 @@
 package com.habitwork.app.ui.components
 
-import android.view.HapticFeedbackConstants
 import android.view.SoundEffectConstants
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habitwork.app.ui.theme.HabitAccents
 
 /**
  * Tactile 3D button with a darker lip along the bottom edge.
@@ -65,6 +65,7 @@ fun DuolingoButton(
     verticalPadding: Dp = 12.dp,
 ) {
     val view = LocalView.current
+    val haptics = rememberAppHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressOffset by animateDpAsState(
@@ -77,7 +78,7 @@ fun DuolingoButton(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 1200f),
         label = "buttonPressScale",
     )
-    val faceTop = lerp(containerColor, Color.White, 0.08f)
+    val faceTop = lerp(containerColor, HabitAccents.OnAccent, 0.08f)
 
     Box(
         modifier = modifier
@@ -89,7 +90,7 @@ fun DuolingoButton(
                 enabled = enabled,
                 role = Role.Button,
                 onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    haptics.tap()
                     view.playSoundEffect(SoundEffectConstants.CLICK)
                     onClick()
                 },
@@ -164,7 +165,7 @@ fun DuolingoButton(
 }
 
 private fun lipColorFor(color: Color): Color =
-    lerp(color, Color.Black, 0.32f).copy(alpha = 1f)
+    lerp(color, HabitAccents.Ink, 0.32f).copy(alpha = 1f)
 
 private fun contentColorFor(container: Color): Color =
-    if (container.luminance() > 0.45f) Color(0xFF10131A) else Color.White
+    if (container.luminance() > 0.45f) HabitAccents.OnLightAccent else HabitAccents.OnAccent

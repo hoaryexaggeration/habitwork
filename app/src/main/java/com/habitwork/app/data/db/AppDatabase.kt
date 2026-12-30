@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -28,8 +29,12 @@ import androidx.room.TypeConverters
         JournalEntryEntity::class,
         ReviewTemplateEntity::class,
         FocusPresetEntity::class,
+        SyncOutboxEntity::class,
+        SyncQueueEntity::class,
+        SyncTombstoneEntity::class,
+        SyncControlEntity::class,
     ],
-    version = 12,
+    version = 14,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -44,9 +49,17 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun focusDao(): FocusDao
     abstract fun focusPresetDao(): FocusPresetDao
     abstract fun journalDao(): JournalDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         const val NAME = "habitwork.db"
+
+        /** Installs sync triggers and the control row on fresh and reopened databases. */
+        val SYNC_CALLBACK: Callback = object : Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                SyncTriggers.install(db)
+            }
+        }
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
@@ -59,6 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
                     NAME
                 )
                     .addMigrations(*Migrations.ALL)
+                    .addCallback(SYNC_CALLBACK)
                     .build()
                     .also { INSTANCE = it }
             }

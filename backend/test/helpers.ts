@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RateLimitService } from '../src/common/rate-limit.service';
+import { MailService } from '../src/auth/mail.service';
 
 export interface TestUser {
   id: string;
@@ -37,9 +38,11 @@ export async function cleanDb(app: INestApplication) {
   await prisma.friendship.deleteMany();
   await prisma.friendRequest.deleteMany();
   await prisma.userSession.deleteMany();
+  await prisma.passwordResetCode.deleteMany();
   await prisma.userPrivacy.deleteMany();
   await prisma.user.deleteMany();
   app.get(RateLimitService).reset();
+  app.get(MailService).clearOutbox();
 }
 
 export async function register(

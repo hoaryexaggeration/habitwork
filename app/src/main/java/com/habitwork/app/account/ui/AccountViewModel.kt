@@ -11,10 +11,14 @@ import com.habitwork.app.domain.repository.SocialRepository
 import com.habitwork.app.domain.social.PrivacySettings
 import com.habitwork.app.domain.social.SocialApiException
 import com.habitwork.app.domain.social.UserProfile
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+enum class PasswordResetStage { NONE, ENTER_EMAIL, ENTER_CODE }
 
 data class AccountUiState(
     val isLoading: Boolean = true,
@@ -26,6 +30,9 @@ data class AccountUiState(
     val error: String? = null,
     val errorField: String? = null,
     val message: String? = null,
+    val resetStage: PasswordResetStage = PasswordResetStage.NONE,
+    val resetEmail: String = "",
+    val resendCooldownSeconds: Int = 0,
 )
 
 class AccountViewModel(
@@ -34,6 +41,7 @@ class AccountViewModel(
 
     private val _state = MutableStateFlow(AccountUiState(baseUrl = socialRepository.baseUrl))
     val state: StateFlow<AccountUiState> = _state
+    private var cooldownJob: Job? = null
 
     init {
         refresh()
@@ -251,6 +259,102 @@ class AccountViewModel(
 
     fun clearMessage() {
         _state.update { it.copy(message = null, error = null, errorField = null) }
+    }
+
+    fun openPasswordReset(email: String = "") {
+        cooldownJob?.cancel()
+        _state.update {
+            it.copy(
+                resetStage = PasswordResetStage.ENTER_EMAIL,
+                resetEmail = email.trim(),
+                resendCooldownSeconds = 0,
+                error = null,
+                errorField = null,
+                message = null,
+            )
+        }
+    }
+
+    fun closePasswordReset() {
+        cooldownJob?.cancel()
+        _state.update {
+            it.copy(
+                resetStage = PasswordResetStage.NONE,
+                resendCooldownSeconds = 0,
+                error = null,
+                errorField = null,
+            )
+        }
+    }
+
+    /** Sends the reset code. From the email step or from the resend button. */
+    fun requestResetCode(email: String) {
+        val trimmed = email.trim()
+        if (trimmed.isEmpty() || !trimmed.contains("@")) {
+            fail("Enter a valid email address.", "email")
+            return
+        }
+        val current = _state.value
+        if (current.resetStage == PasswordResetStage.ENTER_CODE && current.resendCooldownSeconds > 0) return
+        runBusy {
+            socialRepository.requestPasswordReset(trimmed)
+            _state.update {
+                it.copy(
+                    resetStage = PasswordResetStage.ENTER_CODE,
+                    resetEmail = trimmed,
+                    error = null,
+                    errorField = null,
+                    message = "Check your email for a 6-digit code.",
+                )
+            }
+            startResendCooldown()
+        }
+    }
+
+    fun resendResetCode() {
+        if (_state.value.resendCooldownSeconds > 0) return
+        requestResetCode(_state.value.resetEmail)
+    }
+
+    fun submitPasswordReset(code: String, newPassword: String, confirmPassword: String) {
+        val cleanCode = code.trim()
+        if (!Regex("^\\d{6}$").matches(cleanCode)) {
+            fail("Enter the 6-digit code from your email.", "code")
+            return
+        }
+        if (newPassword.length < 8) {
+            fail("Password must be at least 8 characters.", "newPassword")
+            return
+        }
+        if (newPassword != confirmPassword) {
+            fail("Passwords do not match.", "confirmPassword")
+            return
+        }
+        val email = _state.value.resetEmail
+        runBusy {
+            socialRepository.resetPassword(email, cleanCode, newPassword)
+            cooldownJob?.cancel()
+            _state.update {
+                it.copy(
+                    resetStage = PasswordResetStage.NONE,
+                    resendCooldownSeconds = 0,
+                    error = null,
+                    errorField = null,
+                    message = "Password updated. Sign in with your new password.",
+                )
+            }
+        }
+    }
+
+    private fun startResendCooldown() {
+        cooldownJob?.cancel()
+        cooldownJob = viewModelScope.launch {
+            for (seconds in 60 downTo 1) {
+                _state.update { it.copy(resendCooldownSeconds = seconds) }
+                delay(1_000)
+            }
+            _state.update { it.copy(resendCooldownSeconds = 0) }
+        }
     }
 
     private fun fail(message: String, field: String?) {

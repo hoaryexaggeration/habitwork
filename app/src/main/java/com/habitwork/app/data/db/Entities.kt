@@ -32,6 +32,9 @@ data class HabitEntity(
     @ColumnInfo(defaultValue = "''")
     val iconName: String = "",
     val createdAt: LocalDateTime = AppClock.provider.nowLocalDateTime(),
+    @ColumnInfo(defaultValue = "0")
+    val archived: Boolean = false,
+    val archivedAtEpochMillis: Long? = null,
 )
 
 @Entity(tableName = "tasks")

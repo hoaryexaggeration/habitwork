@@ -54,3 +54,12 @@ data class QuietHoursSettings(
         require(endMinuteOfDay in 0..1439) { "endMinuteOfDay must be 0 to 1439" }
     }
 }
+
+/** Short label for summaries: "Quiet hours off" or "Quiet hours 22:00–07:00". */
+fun QuietHoursSettings.summaryLabel(): String {
+    if (!enabled) return "Quiet hours off"
+    return "Quiet hours ${minuteLabel(startMinuteOfDay)}–${minuteLabel(endMinuteOfDay)}"
+}
+
+private fun minuteLabel(minutesOfDay: Int): String =
+    String.format("%02d:%02d", minutesOfDay / 60, minutesOfDay % 60)

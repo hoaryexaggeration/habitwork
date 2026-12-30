@@ -4,6 +4,7 @@ import com.habitwork.app.domain.backup.BackupLocalState
 import com.habitwork.app.domain.backup.BackupMetadata
 import com.habitwork.app.domain.backup.BackupRestoreResult
 import com.habitwork.app.domain.backup.BackupRunOutcome
+import com.habitwork.app.domain.backup.SyncQueueState
 import com.habitwork.app.domain.social.SocialSession
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,4 +26,13 @@ interface BackupRepository {
     suspend fun markDirtyAndSchedule()
     suspend fun runScheduledUpload(): BackupRunOutcome
     fun cancelAutomaticUploads()
+
+    suspend fun pendingOutboxCount(): Int = 0
+    suspend fun syncQueueState(): SyncQueueState? = null
+
+    /** Local snapshot export works without an account. */
+    suspend fun exportSnapshot(): ByteArray
+
+    /** Restore one local snapshot file, cancelling automatic uploads. */
+    suspend fun importSnapshot(raw: ByteArray): BackupRestoreResult
 }

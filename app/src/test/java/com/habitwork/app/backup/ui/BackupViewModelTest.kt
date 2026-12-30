@@ -6,6 +6,8 @@ import com.habitwork.app.domain.backup.BackupLocalState
 import com.habitwork.app.domain.backup.BackupMetadata
 import com.habitwork.app.domain.backup.BackupRestoreResult
 import com.habitwork.app.domain.backup.BackupRunOutcome
+import com.habitwork.app.domain.backup.SyncQueueState
+import com.habitwork.app.domain.backup.SyncQueueStatus
 import com.habitwork.app.domain.repository.BackupRepository
 import com.habitwork.app.domain.social.SocialSession
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +106,17 @@ class BackupViewModelTest {
         override suspend fun markDirtyAndSchedule() { markDirtyCalls += 1 }
         override suspend fun runScheduledUpload(): BackupRunOutcome = BackupRunOutcome.SUCCESS
         override fun cancelAutomaticUploads() { cancelCalls += 1 }
+        var pendingCount = 0
+        var queue: SyncQueueState? = null
+        override suspend fun pendingOutboxCount(): Int = pendingCount
+        override suspend fun syncQueueState(): SyncQueueState? = queue
+        var exportBytes: ByteArray = ByteArray(0)
+        var importCalls = 0
+        override suspend fun exportSnapshot(): ByteArray = exportBytes
+        override suspend fun importSnapshot(raw: ByteArray): BackupRestoreResult {
+            importCalls += 1
+            return restoreResult
+        }
     }
 
     private fun signedIn(id: String = "u1") = SocialSession(
@@ -181,6 +194,31 @@ class BackupViewModelTest {
         assertTrue(vm.state.value.conflict)
         vm.overwriteCloud()
         assertTrue(repo.forceOverwriteFlags.last())
+    }
+
+    @Test
+    fun backupStatusExposesPendingChangesAndRetryState() {
+        val repo = FakeBackupRepository()
+        repo.sessionFlow.value = signedIn()
+        repo.metadata = BackupMetadata(2, 1, "1.0.1", 2048, "2026-12-23T12:00:00Z", "Phone")
+        repo.setEnabled("u1", true)
+        repo.pendingCount = 4
+        repo.queue = SyncQueueState(
+            userId = "u1",
+            idempotencyKey = "key-1",
+            baseRevision = 2,
+            status = SyncQueueStatus.RETRY,
+            attempts = 2,
+            nextAttemptAtMillis = 123456L,
+            createdAtMillis = 1L,
+            updatedAtMillis = 2L,
+        )
+        val vm = BackupViewModel(repo)
+        assertEquals(4, vm.state.value.pendingChanges)
+        assertEquals(SyncQueueStatus.RETRY, vm.state.value.queueStatus)
+        assertEquals(123456L, vm.state.value.queueRetryAtMillis)
+        assertEquals(2, vm.state.value.queueAttempts)
+        assertTrue(vm.state.value.local!!.enabled)
     }
 
     @Test

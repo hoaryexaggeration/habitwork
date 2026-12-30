@@ -61,7 +61,7 @@ class DatabaseBaselineTest {
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(12, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
+            assertEquals(14, room.openHelper.readableDatabase.query("PRAGMA user_version").use {
                 it.moveToFirst()
                 it.getInt(0)
             })

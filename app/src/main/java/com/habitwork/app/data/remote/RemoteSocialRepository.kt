@@ -82,6 +82,18 @@ class RemoteSocialRepository(
         }
     }
 
+    override suspend fun requestPasswordReset(email: String) {
+        val body = api.json.encodeToString(ForgotPasswordRequest(email.trim().lowercase()))
+        api.post("/auth/password/forgot", body, auth = false)
+    }
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String) {
+        val body = api.json.encodeToString(
+            ResetPasswordRequest(email.trim().lowercase(), code.trim(), newPassword)
+        )
+        api.post("/auth/password/reset", body, auth = false)
+    }
+
     override suspend fun getMe(): AccountSnapshot {
         val raw = api.get("/me")
         return api.json.decodeFromString<MeResponseDto>(raw).toSnapshot()

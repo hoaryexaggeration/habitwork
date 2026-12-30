@@ -1,5 +1,8 @@
 package com.habitwork.app.analytics.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -58,13 +61,9 @@ import com.habitwork.app.domain.analytics.Achievement
 import com.habitwork.app.domain.analytics.AnalyticsLabels
 import com.habitwork.app.domain.analytics.AnalyticsRange
 import java.util.Locale
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
 
-private val InsightsBlue = Color(0xFF4D8BFF)
-private val InsightsGreen = Color(0xFF22C55E)
-private val InsightsAmber = Color(0xFFFFB703)
-private val InsightsOrange = Color(0xFFFF7A1A)
-private val InsightsPink = Color(0xFFFF5C8A)
-private val InsightsPurple = Color(0xFFA77BFF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +79,7 @@ fun AnalyticsScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1E2A45),
+                        HabitTints.Midnight,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -98,19 +97,19 @@ fun AnalyticsScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.streaks_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
                 Column {
                     Text(
-                        text = "Insights",
+                        text = stringResource(R.string.analytics_insights),
                         fontSize = 21.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Your real progress, explained",
+                        text = stringResource(R.string.analytics_your_real_progress_explained),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -144,7 +143,7 @@ fun AnalyticsScreen(
                     item { AchievementsCard(state.achievements, state.unlockedAchievements) }
                     item {
                         Text(
-                            text = "All numbers come from local data on this phone. Missing days are skipped, not guessed.",
+                            text = stringResource(R.string.analytics_all_numbers_come_from_local_data_on_this_pho),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -176,7 +175,7 @@ private fun RangeSelector(
                 onClick = { onSelect(days) },
                 label = {
                     Text(
-                        text = "$days days",
+                        text = pluralStringResource(R.plurals.analytics_days, days, days),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -299,7 +298,7 @@ private fun SimpleProgress(progress: Float) {
                     .fillMaxWidth(filled)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(50))
-                    .background(Brush.horizontalGradient(listOf(InsightsAmber, InsightsOrange))),
+                    .background(Brush.horizontalGradient(listOf(HabitAccents.Amber, HabitAccents.Orange))),
             )
         }
     }
@@ -309,9 +308,9 @@ private fun SimpleProgress(progress: Float) {
 private fun MoodCard(state: AnalyticsState) {
     val trend = state.moodTrend
     InsightCard(
-        title = "Mood trend",
+        title = stringResource(R.string.analytics_mood_trend),
         icon = Icons.Default.Mood,
-        accent = InsightsPink,
+        accent = HabitAccents.Pink,
     ) {
         if (!trend.hasData) {
             EmptyInsight(AnalyticsLabels.EMPTY_HISTORY)
@@ -323,17 +322,25 @@ private fun MoodCard(state: AnalyticsState) {
             ) {
                 BigStat(
                     value = formatAverage(trend.averageMood),
-                    label = "average mood out of 10",
-                    accent = InsightsPink,
+                    label = stringResource(R.string.analytics_average_mood_out_of_10),
+                    accent = HabitAccents.Pink,
                 )
                 Column {
                     Text(
-                        text = "${trend.ratedDays} rated days",
+                        text = pluralStringResource(
+                            R.plurals.analytics_rated_days,
+                            trend.ratedDays,
+                            trend.ratedDays,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Best ${trend.bestMood} · Lowest ${trend.lowestMood}",
+                        text = stringResource(
+                            R.string.analytics_best_lowest,
+                            trend.bestMood ?: 0,
+                            trend.lowestMood ?: 0,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -347,9 +354,13 @@ private fun MoodCard(state: AnalyticsState) {
                 values = values,
                 minValue = 1f,
                 maxValue = 10f,
-                lineColor = InsightsPink,
-                contentDescription = "Mood chart for the last ${state.rangeDays} days with " +
-                    "${trend.ratedDays} rated days. Average ${formatAverage(trend.averageMood)} out of 10.",
+                lineColor = HabitAccents.Pink,
+                contentDescription = stringResource(
+                    R.string.analytics_mood_chart_desc,
+                    state.rangeDays,
+                    trend.ratedDays,
+                    formatAverage(trend.averageMood),
+                ),
             )
         }
         FormulaLabel(AnalyticsLabels.MOOD_AVERAGE)
@@ -360,12 +371,12 @@ private fun MoodCard(state: AnalyticsState) {
 private fun HabitCard(state: AnalyticsState) {
     val analytics = state.habitAnalytics
     InsightCard(
-        title = "Habit completion",
+        title = stringResource(R.string.analytics_habit_completion),
         icon = Icons.Default.CheckCircle,
-        accent = InsightsGreen,
+        accent = HabitAccents.Green,
     ) {
         if (!analytics.hasCompletionData) {
-            EmptyInsight("No scheduled routine days in this range yet. Add a routine or pick a wider range.")
+            EmptyInsight(stringResource(R.string.analytics_empty_habit_completion))
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -373,18 +384,26 @@ private fun HabitCard(state: AnalyticsState) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 BigStat(
-                    value = "${analytics.completionRatePercent}%",
-                    label = "completion rate",
-                    accent = InsightsGreen,
+                    value = stringResource(R.string.analytics_percent_value, analytics.completionRatePercent),
+                    label = stringResource(R.string.analytics_completion_rate),
+                    accent = HabitAccents.Green,
                 )
                 Column {
                     Text(
-                        text = "${analytics.completedDays} of ${analytics.scheduledDays} scheduled days",
+                        text = stringResource(
+                            R.string.analytics_completed_of_scheduled,
+                            analytics.completedDays,
+                            analytics.scheduledDays,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "${analytics.frozenDays} frozen days",
+                        text = pluralStringResource(
+                            R.plurals.analytics_frozen_days,
+                            analytics.frozenDays,
+                            analytics.frozenDays,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -392,9 +411,12 @@ private fun HabitCard(state: AnalyticsState) {
             }
             AnalyticsBarChart(
                 values = analytics.dailyCompletions.map { it.count.toFloat() },
-                barColor = InsightsGreen,
-                contentDescription = "Habit check-ins per day for the last ${state.rangeDays} days. " +
-                    "${analytics.completedDays} completed scheduled days.",
+                barColor = HabitAccents.Green,
+                contentDescription = stringResource(
+                    R.string.analytics_habit_chart_desc,
+                    state.rangeDays,
+                    analytics.completedDays,
+                ),
             )
         }
         FormulaLabel(AnalyticsLabels.HABIT_COMPLETION_RATE)
@@ -405,12 +427,12 @@ private fun HabitCard(state: AnalyticsState) {
 private fun StreakCard(state: AnalyticsState) {
     val trends = state.habitAnalytics.streakTrends
     InsightCard(
-        title = "Streak trend",
+        title = stringResource(R.string.analytics_streak_trend),
         icon = Icons.Default.LocalFireDepartment,
-        accent = InsightsAmber,
+        accent = HabitAccents.Amber,
     ) {
         if (trends.isEmpty()) {
-            EmptyInsight("Add a habit and record real days to see streak trends.")
+            EmptyInsight(stringResource(R.string.analytics_empty_streak_trends))
         } else {
             trends.take(5).forEach { trend ->
                 Surface(
@@ -443,13 +465,13 @@ private fun StreakCard(state: AnalyticsState) {
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "${trend.currentStreakDays}d",
+                                text = stringResource(R.string.analytics_days_short, trend.currentStreakDays),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = InsightsAmber,
+                                color = HabitAccents.Amber,
                             )
                             Text(
-                                text = "best ${trend.longestStreakDays}d",
+                                text = stringResource(R.string.analytics_best_days, trend.longestStreakDays),
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -459,7 +481,11 @@ private fun StreakCard(state: AnalyticsState) {
             }
             if (trends.size > 5) {
                 Text(
-                    text = "+${trends.size - 5} more habits",
+                    text = pluralStringResource(
+                        R.plurals.analytics_more_habits,
+                        trends.size - 5,
+                        trends.size - 5,
+                    ),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -474,12 +500,12 @@ private fun StreakCard(state: AnalyticsState) {
 private fun TaskCard(state: AnalyticsState) {
     val throughput = state.taskThroughput
     InsightCard(
-        title = "Task throughput",
+        title = stringResource(R.string.analytics_task_throughput),
         icon = Icons.Default.Checklist,
-        accent = InsightsBlue,
+        accent = HabitAccents.Blue,
     ) {
         if (!throughput.hasThroughputData) {
-            EmptyInsight("No task activity in this range yet. Completed tasks with a completion date show here.")
+            EmptyInsight(stringResource(R.string.analytics_empty_task_activity))
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -488,17 +514,24 @@ private fun TaskCard(state: AnalyticsState) {
             ) {
                 BigStat(
                     value = "${throughput.completedInRange}",
-                    label = "tasks completed",
-                    accent = InsightsBlue,
+                    label = stringResource(R.string.analytics_tasks_completed),
+                    accent = HabitAccents.Blue,
                 )
                 Column {
                     Text(
-                        text = "${formatPerWeek(throughput.completedPerWeek)} per week",
+                        text = stringResource(
+                            R.string.analytics_per_week,
+                            formatPerWeek(throughput.completedPerWeek),
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Created ${throughput.createdInRange} · Skipped ${throughput.skippedInRange}",
+                        text = stringResource(
+                            R.string.analytics_created_skipped,
+                            throughput.createdInRange,
+                            throughput.skippedInRange,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -506,17 +539,22 @@ private fun TaskCard(state: AnalyticsState) {
             }
             if (throughput.undatedCompletedCount > 0) {
                 Text(
-                    text = "${throughput.undatedCompletedCount} older completed tasks have no completion date " +
-                        "and are not in the chart.",
+                    text = stringResource(
+                        R.string.analytics_undated_tasks_note,
+                        throughput.undatedCompletedCount,
+                    ),
                     fontSize = 11.sp,
-                    color = InsightsAmber,
+                    color = HabitAccents.Amber,
                 )
             }
             AnalyticsBarChart(
                 values = throughput.dailyCompleted.map { it.count.toFloat() },
-                barColor = InsightsBlue,
-                contentDescription = "Task completions per day for the last ${state.rangeDays} days. " +
-                    "${throughput.completedInRange} completed tasks.",
+                barColor = HabitAccents.Blue,
+                contentDescription = stringResource(
+                    R.string.analytics_task_chart_desc,
+                    state.rangeDays,
+                    throughput.completedInRange,
+                ),
             )
         }
         FormulaLabel(AnalyticsLabels.TASK_THROUGHPUT)
@@ -527,12 +565,12 @@ private fun TaskCard(state: AnalyticsState) {
 private fun FocusCard(state: AnalyticsState) {
     val focus = state.focusTotals
     InsightCard(
-        title = "Focus totals",
+        title = stringResource(R.string.analytics_focus_totals),
         icon = Icons.Default.PlayArrow,
-        accent = InsightsPurple,
+        accent = HabitAccents.Purple,
     ) {
         if (!focus.hasFocusData) {
-            EmptyInsight("No completed focus sessions in this range yet.")
+            EmptyInsight(stringResource(R.string.analytics_empty_focus))
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -541,18 +579,25 @@ private fun FocusCard(state: AnalyticsState) {
             ) {
                 BigStat(
                     value = formatDuration(focus.totalFocusMillis),
-                    label = "total focus time",
-                    accent = InsightsPurple,
+                    label = stringResource(R.string.analytics_total_focus_time),
+                    accent = HabitAccents.Purple,
                 )
                 Column {
                     Text(
-                        text = "${focus.completedSessions} completed sessions",
+                        text = pluralStringResource(
+                        R.plurals.analytics_completed_sessions,
+                        focus.completedSessions,
+                        focus.completedSessions,
+                    ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Avg ${formatDuration(focus.averageFocusMillis)} · " +
-                            "${focus.totalInterruptions} interruptions",
+                        text = stringResource(
+                            R.string.analytics_focus_avg_interruptions,
+                            formatDuration(focus.averageFocusMillis),
+                            focus.totalInterruptions,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -560,9 +605,12 @@ private fun FocusCard(state: AnalyticsState) {
             }
             AnalyticsBarChart(
                 values = focus.dailyFocusMillis.map { it.millis / 60_000f },
-                barColor = InsightsPurple,
-                contentDescription = "Focus minutes per day for the last ${state.rangeDays} days. " +
-                    "Total ${formatDuration(focus.totalFocusMillis)}.",
+                barColor = HabitAccents.Purple,
+                contentDescription = stringResource(
+                    R.string.analytics_focus_chart_desc,
+                    state.rangeDays,
+                    formatDuration(focus.totalFocusMillis),
+                ),
             )
         }
         FormulaLabel(AnalyticsLabels.FOCUS_TOTAL)
@@ -575,9 +623,9 @@ private fun AchievementsCard(
     unlocked: Int,
 ) {
     InsightCard(
-        title = "Achievements",
+        title = stringResource(R.string.analytics_achievements),
         icon = Icons.Default.Star,
-        accent = InsightsOrange,
+        accent = HabitAccents.Orange,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -585,24 +633,24 @@ private fun AchievementsCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BigStat(
-                value = "$unlocked/${achievements.size}",
-                label = "unlocked from real history",
-                accent = InsightsOrange,
+                value = stringResource(R.string.analytics_unlocked_fraction, unlocked, achievements.size),
+                label = stringResource(R.string.analytics_unlocked_from_real_history),
+                accent = HabitAccents.Orange,
             )
         }
         SimpleProgress(unlocked.toFloat() / achievements.size.coerceAtLeast(1))
 
         achievements.forEach { achievement ->
             val achieved = achievement.achieved
-            val tint = if (achieved) InsightsGreen else MaterialTheme.colorScheme.onSurfaceVariant
+            val tint = if (achieved) HabitAccents.Green else MaterialTheme.colorScheme.onSurfaceVariant
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = if (achieved) InsightsGreen.copy(alpha = 0.10f)
+                color = if (achieved) HabitAccents.Green.copy(alpha = 0.10f)
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (achieved) InsightsGreen.copy(alpha = 0.4f)
+                    color = if (achieved) HabitAccents.Green.copy(alpha = 0.4f)
                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                 ),
             ) {
@@ -628,7 +676,11 @@ private fun AchievementsCard(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = if (achieved) "Earned" else achievement.progressLabel,
+                            text = if (achieved) {
+                                stringResource(R.string.analytics_earned)
+                            } else {
+                                achievement.progressLabel
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = tint,
@@ -643,7 +695,7 @@ private fun AchievementsCard(
                         text = achievement.evidence,
                         fontSize = 11.sp,
                         fontWeight = if (achieved) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (achieved) InsightsGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (achieved) HabitAccents.Green else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (!achieved) {
                         SimpleProgress(achievement.progress)
@@ -661,23 +713,25 @@ private fun formatAverage(value: Double?): String =
 private fun formatPerWeek(value: Double): String =
     String.format(Locale.getDefault(), "%.1f", value)
 
+@Composable
 private fun formatDuration(millis: Long): String {
     val totalMinutes = millis.coerceAtLeast(0L) / 60_000L
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L
     return when {
-        hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
-        hours > 0 -> "${hours}h"
-        else -> "${minutes}m"
+        hours > 0 && minutes > 0 -> stringResource(R.string.focus_duration_hours_minutes, hours, minutes)
+        hours > 0 -> stringResource(R.string.focus_duration_hours, hours)
+        else -> stringResource(R.string.focus_duration_minutes_value, minutes)
     }
 }
 
+@Composable
 private fun streakDeltaLabel(current: Int, sevenDaysAgo: Int?): String {
-    if (sevenDaysAgo == null) return "Streak today: $current days"
+    if (sevenDaysAgo == null) return stringResource(R.string.analytics_streak_today, current)
     val delta = current - sevenDaysAgo
     return when {
-        delta > 0 -> "+$delta days vs 7 days ago"
-        delta < 0 -> "$delta days vs 7 days ago"
-        else -> "Same as 7 days ago"
+        delta > 0 -> stringResource(R.string.analytics_streak_up, delta)
+        delta < 0 -> stringResource(R.string.analytics_streak_down, delta)
+        else -> stringResource(R.string.analytics_streak_same)
     }
 }

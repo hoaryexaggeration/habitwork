@@ -1,5 +1,7 @@
 package com.habitwork.app.streaks.ui
 
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
@@ -47,6 +49,7 @@ import com.habitwork.app.domain.reminder.HabitReminder
 import com.habitwork.app.domain.reminder.QuietHoursSettings
 import com.habitwork.app.domain.reminder.ReminderType
 import com.habitwork.app.domain.reminder.VibrationPreset
+import com.habitwork.app.domain.reminder.summaryLabel
 import com.habitwork.app.ui.TimePickerDialog
 import com.habitwork.app.util.DateUtils
 import java.time.DayOfWeek
@@ -59,7 +62,7 @@ fun RemindersDialog(
     onSaveReminder: (HabitReminder) -> Unit,
     onDeleteReminder: (Long) -> Unit,
     onToggleReminder: (Long, Boolean) -> Unit,
-    onSaveQuietHours: (QuietHoursSettings) -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     var showEditor by remember { mutableStateOf(false) }
     var editingReminder by remember { mutableStateOf<HabitReminder?>(null) }
@@ -78,7 +81,7 @@ fun RemindersDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${habit.habit.name} reminders", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.reminders_title, habit.habit.name), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -87,15 +90,15 @@ fun RemindersDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Each reminder has its own days and time. Reminders do not change the habit schedule.",
+                    text = stringResource(R.string.reminders_each_reminder_has_its_own_days_and_time_remi),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Text("Your reminders", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.reminders_your_reminders), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 if (habit.reminders.isEmpty()) {
                     Text(
-                        text = "No reminders yet. Add one to get a nudge at the right time.",
+                        text = stringResource(R.string.reminders_no_reminders_yet_add_one_to_get_a_nudge_at_t),
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -120,54 +123,40 @@ fun RemindersDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Add reminder")
+                    Text(stringResource(R.string.reminders_add_reminder))
                 }
 
                 HorizontalDivider()
 
-                Text("Quiet hours", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Row(
+                Text(stringResource(R.string.reminders_quiet_hours), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    text = quietHours.summaryLabel(),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.reminders_quiet_hours_note),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenSettings()
+                    },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Turn on quiet hours", fontSize = 14.sp)
-                    Switch(
-                        checked = quietHours.enabled,
-                        onCheckedChange = { onSaveQuietHours(quietHours.copy(enabled = it)) },
-                    )
-                }
-                if (quietHours.enabled) {
-                    QuietHoursRangeRow(
-                        quietHours = quietHours,
-                        onSave = onSaveQuietHours,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Silence urgent alarms too", fontSize = 14.sp)
-                        Switch(
-                            checked = quietHours.silenceUrgent,
-                            onCheckedChange = { onSaveQuietHours(quietHours.copy(silenceUrgent = it)) },
-                        )
-                    }
-                    Text(
-                        text = "During quiet hours, normal notifications are silent. Urgent alarms still ring unless you turn on the switch above. Android Do Not Disturb rules still apply.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(stringResource(R.string.reminders_open_settings))
                 }
 
                 HorizontalDivider()
 
-                Text("Exact alarms", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.reminders_exact_alarms), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
                     text = if (exactAlarmsAllowed) {
-                        "Exact alarms are allowed. Alarms should ring on time."
+                        stringResource(R.string.reminders_exact_allowed)
                     } else {
-                        "Exact alarms are off. Alarms can ring late. Allow exact alarms in system settings."
+                        stringResource(R.string.reminders_exact_off)
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,13 +172,13 @@ fun RemindersDialog(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Open alarm settings")
+                        Text(stringResource(R.string.reminders_open_alarm_settings))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.streaks_close)) }
         }
     )
 
@@ -230,17 +219,33 @@ private fun ReminderRow(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${DateUtils.formatTime(reminder.hour, reminder.minute)} · ${reminderTypeLabel(reminder.type)}",
+                        text = stringResource(
+                            R.string.reminders_time_type,
+                            DateUtils.formatTime(reminder.hour, reminder.minute),
+                            reminderTypeLabel(reminder.type),
+                        ),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
                     Text(
-                        text = "${reminderDaysLabel(reminder)} · default snooze ${reminder.snoozeMinutes} min",
+                        text = stringResource(
+                            R.string.reminders_days_snooze,
+                            reminderDaysLabel(reminder),
+                            reminder.snoozeMinutes,
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Sound: ${if (reminder.soundUri == null) "Default alarm" else "Custom audio"} · Vibration: ${vibrationLabel(reminder.vibration)}",
+                        text = stringResource(
+                            R.string.reminders_sound_vibration,
+                            if (reminder.soundUri == null) {
+                                stringResource(R.string.reminders_default_alarm)
+                            } else {
+                                stringResource(R.string.reminders_custom_audio)
+                            },
+                            vibrationLabel(reminder.vibration),
+                        ),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -251,59 +256,10 @@ private fun ReminderRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = onEdit) { Text("Edit") }
-                TextButton(onClick = onDelete) { Text("Delete") }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.streaks_edit)) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.streaks_delete)) }
             }
         }
-    }
-}
-
-@Composable
-private fun QuietHoursRangeRow(
-    quietHours: QuietHoursSettings,
-    onSave: (QuietHoursSettings) -> Unit,
-) {
-    var pickStart by remember { mutableStateOf(false) }
-    var pickEnd by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedButton(
-            onClick = { pickStart = true },
-            modifier = Modifier.weight(1f),
-        ) {
-            Text("From ${minutesToTime(quietHours.startMinuteOfDay)}")
-        }
-        OutlinedButton(
-            onClick = { pickEnd = true },
-            modifier = Modifier.weight(1f),
-        ) {
-            Text("To ${minutesToTime(quietHours.endMinuteOfDay)}")
-        }
-    }
-    if (pickStart) {
-        TimePickerDialog(
-            initialHour = quietHours.startMinuteOfDay / 60,
-            initialMinute = quietHours.startMinuteOfDay % 60,
-            onDismiss = { pickStart = false },
-            onConfirm = { hour, minute ->
-                onSave(quietHours.copy(startMinuteOfDay = hour * 60 + minute))
-                pickStart = false
-            }
-        )
-    }
-    if (pickEnd) {
-        TimePickerDialog(
-            initialHour = quietHours.endMinuteOfDay / 60,
-            initialMinute = quietHours.endMinuteOfDay % 60,
-            onDismiss = { pickEnd = false },
-            onConfirm = { hour, minute ->
-                onSave(quietHours.copy(endMinuteOfDay = hour * 60 + minute))
-                pickEnd = false
-            }
-        )
     }
 }
 
@@ -346,7 +302,15 @@ private fun ReminderEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add reminder" else "Edit reminder") },
+        title = {
+            Text(
+                if (initial == null) {
+                    stringResource(R.string.reminders_add_reminder)
+                } else {
+                    stringResource(R.string.reminders_edit_reminder)
+                }
+            )
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -358,7 +322,7 @@ private fun ReminderEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Time: ", fontSize = 14.sp)
+                    Text(stringResource(R.string.reminders_time), fontSize = 14.sp)
                     Button(
                         onClick = { showTimePicker = true },
                         colors = ButtonDefaults.buttonColors(
@@ -369,8 +333,8 @@ private fun ReminderEditorDialog(
                     }
                 }
 
-                Text("Repeat", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                ReminderChip("Every day", weekdays.isEmpty()) { weekdays = emptySet() }
+                Text(stringResource(R.string.reminders_repeat), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                ReminderChip(stringResource(R.string.reminders_every_day), weekdays.isEmpty()) { weekdays = emptySet() }
                 WeekdayChips(
                     weekdays = weekdays,
                     onToggle = { day ->
@@ -378,51 +342,55 @@ private fun ReminderEditorDialog(
                     }
                 )
 
-                Text("Type", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text(stringResource(R.string.reminders_type), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ReminderChip("Urgent alarm", type == ReminderType.URGENT) {
+                    ReminderChip(stringResource(R.string.reminders_urgent_alarm), type == ReminderType.URGENT) {
                         type = ReminderType.URGENT
                     }
-                    ReminderChip("Notification", type == ReminderType.INFORMATIONAL) {
+                    ReminderChip(stringResource(R.string.reminders_notification), type == ReminderType.INFORMATIONAL) {
                         type = ReminderType.INFORMATIONAL
                     }
                 }
 
-                Text("Default snooze", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text(stringResource(R.string.reminders_default_snooze), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(5, 10, 15).forEach { option ->
-                        ReminderChip("$option min", snoozeMinutes == option) {
+                        ReminderChip(stringResource(R.string.reminders_minutes, option), snoozeMinutes == option) {
                             snoozeMinutes = option
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(30, 60).forEach { option ->
-                        ReminderChip("$option min", snoozeMinutes == option) {
+                        ReminderChip(stringResource(R.string.reminders_minutes, option), snoozeMinutes == option) {
                             snoozeMinutes = option
                         }
                     }
                 }
 
-                Text("Sound", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text(stringResource(R.string.reminders_sound), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                 Text(
-                    text = if (soundUri == null) "Default alarm" else "Custom audio selected",
+                    text = if (soundUri == null) {
+                        stringResource(R.string.reminders_default_alarm)
+                    } else {
+                        stringResource(R.string.reminders_custom_audio_selected)
+                    },
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { soundPicker.launch(arrayOf("audio/*")) }) {
-                        Text("Choose sound")
+                        Text(stringResource(R.string.reminders_choose_sound))
                     }
                     TextButton(
                         onClick = { soundUri = null },
                         enabled = soundUri != null,
                     ) {
-                        Text("Use default")
+                        Text(stringResource(R.string.reminders_use_default))
                     }
                 }
 
-                Text("Vibration", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text(stringResource(R.string.reminders_vibration), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     VibrationPreset.values().take(2).forEach { preset ->
                         ReminderChip(vibrationLabel(preset), vibration == preset) {
@@ -455,11 +423,11 @@ private fun ReminderEditorDialog(
                     )
                 }
             ) {
-                Text("Save reminder")
+                Text(stringResource(R.string.reminders_save_reminder))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.streaks_cancel)) }
         }
     )
 
@@ -504,37 +472,40 @@ private fun WeekdayChips(
     }
 }
 
+@Composable
 fun reminderTypeLabel(type: ReminderType): String = when (type) {
-    ReminderType.URGENT -> "Urgent alarm"
-    ReminderType.INFORMATIONAL -> "Notification"
+    ReminderType.URGENT -> stringResource(R.string.reminders_urgent_alarm)
+    ReminderType.INFORMATIONAL -> stringResource(R.string.reminders_notification)
 }
 
+@Composable
 fun vibrationLabel(preset: VibrationPreset): String = when (preset) {
-    VibrationPreset.OFF -> "Off"
-    VibrationPreset.SHORT -> "Short"
-    VibrationPreset.LONG -> "Long"
-    VibrationPreset.STRONG -> "Strong"
+    VibrationPreset.OFF -> stringResource(R.string.reminders_vibration_off)
+    VibrationPreset.SHORT -> stringResource(R.string.reminders_vibration_short)
+    VibrationPreset.LONG -> stringResource(R.string.reminders_vibration_long)
+    VibrationPreset.STRONG -> stringResource(R.string.reminders_vibration_strong)
 }
 
-fun reminderDaysLabel(reminder: HabitReminder): String =
-    if (reminder.isDaily) {
-        "Every day"
-    } else {
-        reminder.weekdays.sortedBy { it.value }.joinToString(", ") { dayShortLabel(it) }
+@Composable
+fun reminderDaysLabel(reminder: HabitReminder): String {
+    if (reminder.isDaily) return stringResource(R.string.reminders_every_day)
+    val labels = mutableListOf<String>()
+    reminder.weekdays.sortedBy { it.value }.forEach { day ->
+        labels.add(dayShortLabel(day))
     }
-
-fun dayShortLabel(day: DayOfWeek): String = when (day) {
-    DayOfWeek.MONDAY -> "Mon"
-    DayOfWeek.TUESDAY -> "Tue"
-    DayOfWeek.WEDNESDAY -> "Wed"
-    DayOfWeek.THURSDAY -> "Thu"
-    DayOfWeek.FRIDAY -> "Fri"
-    DayOfWeek.SATURDAY -> "Sat"
-    DayOfWeek.SUNDAY -> "Sun"
+    return labels.joinToString(", ")
 }
 
-private fun minutesToTime(minutes: Int): String =
-    DateUtils.formatTime(minutes / 60, minutes % 60)
+@Composable
+fun dayShortLabel(day: DayOfWeek): String = when (day) {
+    DayOfWeek.MONDAY -> stringResource(R.string.reminders_day_mon)
+    DayOfWeek.TUESDAY -> stringResource(R.string.reminders_day_tue)
+    DayOfWeek.WEDNESDAY -> stringResource(R.string.reminders_day_wed)
+    DayOfWeek.THURSDAY -> stringResource(R.string.reminders_day_thu)
+    DayOfWeek.FRIDAY -> stringResource(R.string.reminders_day_fri)
+    DayOfWeek.SATURDAY -> stringResource(R.string.reminders_day_sat)
+    DayOfWeek.SUNDAY -> stringResource(R.string.reminders_day_sun)
+}
 
 private fun canScheduleExactAlarms(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true

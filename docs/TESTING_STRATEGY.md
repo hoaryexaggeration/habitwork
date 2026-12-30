@@ -1,7 +1,10 @@
 # HabitWork Testing Strategy
 
-## Current state
-No unit or instrumentation test source files were present in the supplied archive. The existing project should first gain test dependencies/configuration and a minimal test suite before large refactors.
+## Current state (Phase 11, 2026-12-30)
+- Android JVM and Robolectric suite: 535 tests in 90 suites, including 7 Robolectric Compose UI test classes (home quick actions, check-in dialog, archive/delete/journal-delete dialogs, Settings, backup status card and restore prompts).
+- Lint runs with 0 errors. Backend e2e tests run in Docker against PostgreSQL (7 suites, 55 tests).
+- Android instrumented device tests are not present; phone, emulator, manual and visual checks are NOT RUN by owner request.
+- CI: `.github/workflows/android.yml` runs `assembleDebug`, `testDebugUnitTest` and `lintDebug`; `.github/workflows/backend.yml` runs backend tests and build against a PostgreSQL service. The workflows have not yet run on GitHub.
 
 ## Test layers
 1. Domain unit tests: streaks, recurrence, date boundaries, timer calculations, achievements.
@@ -14,7 +17,7 @@ No unit or instrumentation test source files were present in the supplied archiv
 8. End-to-end tests: offline use, reconnect/sync, process death and multi-device conflict cases.
 
 ## Baseline regression checklist
-- Launch app and navigate all four existing tabs.
+- Launch app and navigate all five tabs (Home, Habits, Plan, Focus, Social).
 - Create/edit/delete both habit kinds.
 - Relapse and restart habit; verify streak display.
 - Create/update/complete/skip/delete tasks on current and future dates.
@@ -32,9 +35,16 @@ Primary APK build:
 Suggested Gradle test commands inside the existing Docker builder environment (verify task availability):
 ```bash
 gradle :app:testDebugUnitTest --no-daemon
-gradle :app:connectedDebugAndroidTest --no-daemon
+gradle :app:lintDebug --no-daemon
+gradle :app:assembleDebug --no-daemon
+gradle :app:assembleRelease --no-daemon   # R8 build; sign with local/env keystore
 ```
-Do not assume connected tests can run in a container without a configured emulator/device. Record unavailable tests as not run, not passed.
+Backend tests:
+```bash
+cd backend
+npm test
+```
+Do not assume connected or instrumented tests can run in a container without a configured emulator/device. Record unavailable tests as not run, not passed.
 
 ## Phase exit gate
 A phase is complete only when acceptance criteria are met, tests pass or exceptions are documented, the APK build is verified, manual phone testing is recorded, and the development status is updated.

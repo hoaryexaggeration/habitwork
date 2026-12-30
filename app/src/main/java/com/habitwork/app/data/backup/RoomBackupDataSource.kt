@@ -3,8 +3,15 @@ package com.habitwork.app.data.backup
 import android.database.Cursor
 import androidx.room.withTransaction
 import com.habitwork.app.data.db.AppDatabase
+import com.habitwork.app.data.db.SyncControlEntity
+import com.habitwork.app.data.db.SyncQueueEntity
+import com.habitwork.app.data.db.SyncTombstoneEntity
 import com.habitwork.app.domain.backup.BackupErrorKind
 import com.habitwork.app.domain.backup.BackupException
+import com.habitwork.app.domain.backup.BackupTombstone
+import com.habitwork.app.domain.backup.SyncQueueState
+import com.habitwork.app.domain.backup.SyncQueueStatus
+import com.habitwork.app.domain.journal.JournalCipher
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -14,10 +21,29 @@ interface BackupLocalDataSource {
     suspend fun replaceTables(tables: Map<String, List<Map<String, JsonElement>>>): Map<String, Int>
     suspend fun hasAnyLocalData(): Boolean
     suspend fun tableCounts(): Map<String, Int>
+
+    /** Restores tables and tombstones atomically when supported. */
+    suspend fun replaceSnapshot(
+        tables: Map<String, List<Map<String, JsonElement>>>,
+        tombstones: List<BackupTombstone>,
+    ): Map<String, Int> = replaceTables(tables)
+
+    suspend fun pendingOutboxCount(): Int = 0
+    suspend fun maxOutboxId(): Long? = null
+    suspend fun drainOutboxUpTo(maxId: Long) {}
+    suspend fun exportTombstones(): List<BackupTombstone> = emptyList()
+    /** Removes tombstones older than the cutoff after a successful sync. */
+    suspend fun pruneTombstones(cutoffMillis: Long) {}
+    suspend fun setCaptureEnabled(enabled: Boolean) {}
+    suspend fun clearSyncState() {}
+    suspend fun queueState(): SyncQueueState? = null
+    suspend fun upsertQueueState(state: SyncQueueState) {}
+    suspend fun clearQueueState() {}
 }
 
 class RoomBackupDataSource(
     private val db: AppDatabase,
+    private val journalCipher: JournalCipher? = null,
 ) : BackupLocalDataSource {
 
     private fun queryRows(table: String): List<Map<String, JsonElement>> {
@@ -83,12 +109,13 @@ class RoomBackupDataSource(
     private fun validateRows(
         tables: Map<String, List<Map<String, JsonElement>>>,
     ): Map<String, List<Map<String, JsonElement>>> {
-        for (name in BackupPayloadCodec.TABLES) {
+        for (name in BackupPayloadCodec.REQUIRED_TABLES) {
             if (name !in tables) throw damaged()
         }
         val validated = LinkedHashMap<String, List<Map<String, JsonElement>>>()
         for (table in BackupPayloadCodec.INSERT_ORDER) {
-            val rows = tables[table] ?: throw damaged()
+            val rows = tables[table]
+                ?: if (table in BackupPayloadCodec.OPTIONAL_TABLES) emptyList() else throw damaged()
             val columns = tableColumns(table)
             for (row in rows) {
                 if (row.isEmpty()) throw damaged()
@@ -110,6 +137,33 @@ class RoomBackupDataSource(
             validated[table] = rows
         }
         return validated
+    }
+
+    /**
+     * Journal fields stay encrypted in export and in cloud snapshots. An old
+     * plain text snapshot is encrypted again while it is restored. Shows the
+     * device-bound limit: ciphertext from another phone cannot be decrypted.
+     */
+    private fun encryptJournalRows(
+        tables: Map<String, List<Map<String, JsonElement>>>,
+    ): Map<String, List<Map<String, JsonElement>>> {
+        val cipher = journalCipher ?: return tables
+        val rows = tables["journal_entries"] ?: return tables
+        val encryptedRows = rows.map { row ->
+            val copy = LinkedHashMap(row)
+            copy["title"] = encryptField(cipher, row["title"])
+            copy["body"] = encryptField(cipher, row["body"])
+            copy
+        }
+        val result = LinkedHashMap(tables)
+        result["journal_entries"] = encryptedRows
+        return result
+    }
+
+    private fun encryptField(cipher: JournalCipher, value: JsonElement?): JsonElement? {
+        if (value !is JsonPrimitive || !value.isString) return value
+        if (cipher.isEncrypted(value.content)) return value
+        return JsonPrimitive(cipher.encrypt(value.content))
     }
 
     private fun snapshotReminderState(writable: androidx.sqlite.db.SupportSQLiteDatabase): List<Pair<String, List<Any?>>> {
@@ -137,8 +191,13 @@ class RoomBackupDataSource(
 
     override suspend fun replaceTables(
         tables: Map<String, List<Map<String, JsonElement>>>,
+    ): Map<String, Int> = replaceSnapshot(tables, emptyList())
+
+    override suspend fun replaceSnapshot(
+        tables: Map<String, List<Map<String, JsonElement>>>,
+        tombstones: List<BackupTombstone>,
     ): Map<String, Int> {
-        val validated = validateRows(tables)
+        val validated = encryptJournalRows(validateRows(tables))
         try {
             return db.withTransaction {
                 val writable = db.openHelper.writableDatabase
@@ -198,6 +257,24 @@ class RoomBackupDataSource(
                         )
                     }
                 }
+                // Restore replaces sync state. Triggers fired during the table
+                // writes above, so clear outbox/queue and install snapshot tombstones.
+                val syncDao = db.syncDao()
+                syncDao.clearOutbox()
+                syncDao.clearQueue()
+                syncDao.clearTombstones()
+                if (tombstones.isNotEmpty()) {
+                    syncDao.insertTombstones(
+                        tombstones.map {
+                            SyncTombstoneEntity(
+                                tableName = it.tableName,
+                                rowKey = it.rowKey,
+                                deletedAtEpochMillis = it.deletedAtEpochMillis,
+                            )
+                        }
+                    )
+                }
+                syncDao.upsertControl(SyncControlEntity(captureEnabled = false))
                 counts
             }
         } catch (e: BackupException) {
@@ -228,5 +305,68 @@ class RoomBackupDataSource(
             }
         }
         return counts
+    }
+
+    override suspend fun pendingOutboxCount(): Int = db.syncDao().outboxCount()
+
+    override suspend fun maxOutboxId(): Long? = db.syncDao().maxOutboxId()
+
+    override suspend fun drainOutboxUpTo(maxId: Long) {
+        db.syncDao().deleteOutboxUpTo(maxId)
+    }
+
+    override suspend fun exportTombstones(): List<BackupTombstone> =
+        db.syncDao().tombstones().map {
+            BackupTombstone(it.tableName, it.rowKey, it.deletedAtEpochMillis)
+        }
+
+    override suspend fun pruneTombstones(cutoffMillis: Long) {
+        db.syncDao().pruneTombstones(cutoffMillis)
+    }
+
+    override suspend fun setCaptureEnabled(enabled: Boolean) {
+        db.syncDao().upsertControl(SyncControlEntity(captureEnabled = enabled))
+    }
+
+    override suspend fun clearSyncState() {
+        db.syncDao().clearOutbox()
+        db.syncDao().clearQueue()
+    }
+
+    override suspend fun queueState(): SyncQueueState? =
+        db.syncDao().queue()?.let {
+            SyncQueueState(
+                userId = it.userId,
+                idempotencyKey = it.idempotencyKey,
+                baseRevision = it.baseRevision,
+                attempts = it.attempts,
+                nextAttemptAtMillis = it.nextAttemptAtEpochMillis,
+                lastError = it.lastError,
+                status = runCatching { SyncQueueStatus.valueOf(it.status) }
+                    .getOrDefault(SyncQueueStatus.PENDING),
+                createdAtMillis = it.createdAtEpochMillis,
+                updatedAtMillis = it.updatedAtEpochMillis,
+            )
+        }
+
+    override suspend fun upsertQueueState(state: SyncQueueState) {
+        db.syncDao().upsertQueue(
+            SyncQueueEntity(
+                id = 1,
+                userId = state.userId,
+                idempotencyKey = state.idempotencyKey,
+                baseRevision = state.baseRevision,
+                attempts = state.attempts,
+                nextAttemptAtEpochMillis = state.nextAttemptAtMillis,
+                lastError = state.lastError,
+                status = state.status.name,
+                createdAtEpochMillis = state.createdAtMillis,
+                updatedAtEpochMillis = state.updatedAtMillis,
+            )
+        )
+    }
+
+    override suspend fun clearQueueState() {
+        db.syncDao().clearQueue()
     }
 }

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.habitwork.app.HabitWorkApp
+import com.habitwork.app.R
 import com.habitwork.app.data.db.HabitState
 import com.habitwork.app.data.db.ReminderStateEntity
 import com.habitwork.app.domain.reminder.ReminderDeliveryMode
@@ -42,7 +43,8 @@ class AlarmReceiver : BroadcastReceiver() {
         if (action != REMINDER_ACTION && action != REMINDER_SNOOZE_ACTION) return
         val reminderId = intent.getLongExtra(EXTRA_REMINDER_ID, -1)
         if (reminderId <= 0) return
-        val fallbackName = intent.getStringExtra(EXTRA_HABIT_NAME) ?: "Habit"
+        val fallbackName = intent.getStringExtra(EXTRA_HABIT_NAME)
+            ?: context.getString(R.string.alarm_habit_fallback)
         val isSnooze = action == REMINDER_SNOOZE_ACTION
 
         val pendingResult = goAsync()

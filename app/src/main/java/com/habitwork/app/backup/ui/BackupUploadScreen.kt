@@ -1,5 +1,8 @@
 package com.habitwork.app.backup.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,11 +44,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.domain.backup.BackupErrorKind
+import com.habitwork.app.ui.components.BounceOnTrigger
 import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.components.rememberAppHaptics
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
 
-private val UploadBlue = Color(0xFF4D8BFF)
-private val UploadGreen = Color(0xFF22C55E)
-private val UploadRed = Color(0xFFEF4444)
 
 @Composable
 fun BackupUploadScreen(
@@ -58,12 +61,16 @@ fun BackupUploadScreen(
     viewModel: BackupUploadViewModel = viewModel(key = "backup-upload-$overwrite", factory = BackupUploadViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = rememberAppHaptics()
     var showOverwriteConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(overwrite) {
         if (state.attempts == 0 && state.phase == UploadPhase.PREPARING) {
             viewModel.start(forceOverwrite = overwrite)
         }
+    }
+    LaunchedEffect(state.phase) {
+        if (state.phase == UploadPhase.DONE) haptics.confirm()
     }
 
     Box(
@@ -72,7 +79,7 @@ fun BackupUploadScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1B2238),
+                        HabitTints.Indigo,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -90,12 +97,12 @@ fun BackupUploadScreen(
                 IconButton(onClick = onBack, enabled = state.phase != UploadPhase.UPLOADING) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.streaks_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
                 Text(
-                    text = "Back up to cloud",
+                    text = stringResource(R.string.backup_upload_back_up_to_cloud),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -111,7 +118,7 @@ fun BackupUploadScreen(
                 when (state.phase) {
                     UploadPhase.PREPARING, UploadPhase.UPLOADING -> {
                         val summary = if (state.counts.isEmpty()) {
-                            "Counting local data..."
+                            stringResource(R.string.backup_upload_counting_data)
                         } else {
                             formatRestoreCounts(state.counts)
                         }
@@ -122,16 +129,16 @@ fun BackupUploadScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "This uploads all data shown above. It replaces the previous cloud copy.",
+                            text = stringResource(R.string.backup_upload_this_uploads_all_data_shown_above_it_replace),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         LinearProgressIndicator(
                             modifier = Modifier.fillMaxWidth(),
-                            color = UploadBlue,
+                            color = HabitAccents.Blue,
                         )
                         Text(
-                            text = "Uploading your backup... You can leave this screen. The upload continues in the background.",
+                            text = stringResource(R.string.backup_upload_uploading_your_backup_you_can_leave_this_scr),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -144,31 +151,38 @@ fun BackupUploadScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = UploadGreen,
-                                modifier = Modifier.size(56.dp),
-                            )
+                            BounceOnTrigger(trigger = if (state.phase == UploadPhase.DONE) 1 else 0) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = HabitAccents.Green,
+                                    modifier = Modifier.size(56.dp),
+                                )
+                            }
                             Text(
-                                text = "Backup complete.",
+                                text = stringResource(R.string.backup_upload_backup_complete),
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             if (metadata != null) {
                                 Text(
-                                    text = "${formatBytes(metadata.sizeBytes)} · ${formatDateTimeIso(metadata.updatedAt)} · revision ${metadata.revision}",
+                                    text = stringResource(
+                            R.string.backup_upload_meta_line,
+                            formatBytes(metadata.sizeBytes),
+                            formatDateTimeIso(metadata.updatedAt),
+                            metadata.revision,
+                        ),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,
                                 )
                             }
                             DuolingoButton(
-                                text = "Done",
+                                text = stringResource(R.string.streaks_done),
                                 onClick = onDone,
-                                containerColor = UploadBlue,
-                                contentColor = Color.White,
+                                containerColor = HabitAccents.Blue,
+                                contentColor = HabitAccents.OnAccent,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -186,7 +200,8 @@ fun BackupUploadScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = state.errorMessage ?: "The upload failed. The cloud copy did not change.",
+                                    text = state.errorMessage
+                            ?: stringResource(R.string.backup_upload_failed_fallback),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
@@ -198,12 +213,12 @@ fun BackupUploadScreen(
                                                 onClick = onOpenRestore,
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier.weight(1f),
-                                            ) { Text("Restore cloud copy") }
+                                            ) { Text(stringResource(R.string.backup_restore_cloud_copy)) }
                                             OutlinedButton(
                                                 onClick = { showOverwriteConfirm = true },
                                                 shape = RoundedCornerShape(12.dp),
                                                 modifier = Modifier.weight(1f),
-                                            ) { Text("Overwrite cloud copy", color = UploadRed) }
+                                            ) { Text(stringResource(R.string.backup_overwrite_cloud_copy_2), color = HabitAccents.Red) }
                                         }
                                     }
                                     BackupErrorKind.SESSION_EXPIRED -> {
@@ -211,21 +226,21 @@ fun BackupUploadScreen(
                                             onClick = onOpenAccount,
                                             shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Sign in") }
+                                        ) { Text(stringResource(R.string.account_sign_in)) }
                                     }
                                     BackupErrorKind.TOO_LARGE, BackupErrorKind.INVALID -> {
                                         OutlinedButton(
                                             onClick = onBack,
                                             shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Close") }
+                                        ) { Text(stringResource(R.string.streaks_close)) }
                                     }
                                     else -> {
                                         Button(
                                             onClick = viewModel::retry,
                                             shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier.fillMaxWidth(),
-                                        ) { Text("Try again") }
+                                        ) { Text(stringResource(R.string.backup_upload_try_again)) }
                                     }
                                 }
                             }
@@ -239,23 +254,24 @@ fun BackupUploadScreen(
     if (showOverwriteConfirm) {
         AlertDialog(
             onDismissRequest = { showOverwriteConfirm = false },
-            title = { Text("Overwrite cloud copy?", fontWeight = FontWeight.ExtraBold) },
+            title = { Text(stringResource(R.string.backup_overwrite_cloud_copy), fontWeight = FontWeight.ExtraBold) },
             text = {
-                Text("Replace the cloud copy with this phone's data? You will lose the newer cloud copy.")
+                Text(stringResource(R.string.backup_replace_the_cloud_copy_with_this_phone_s_dat))
             },
             confirmButton = {
                 TextButton(onClick = {
                     showOverwriteConfirm = false
                     viewModel.overwriteCloud()
-                }) { Text("Overwrite cloud copy", color = UploadRed, fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.backup_overwrite_cloud_copy_2), color = HabitAccents.Red, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showOverwriteConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showOverwriteConfirm = false }) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
 }
 
+@Composable
 internal fun formatRestoreCounts(counts: Map<String, Int>): String {
     val habits = counts["habits"] ?: 0
     val tasks = counts["tasks"] ?: 0
@@ -263,6 +279,13 @@ internal fun formatRestoreCounts(counts: Map<String, Int>): String {
     val reviews = counts["day_reviews"] ?: 0
     val focus = counts["focus_sessions"] ?: 0
     val calendar = counts["calendar_events"] ?: 0
-    return "$habits habits · $tasks tasks · $journal journal entries · $reviews review days · " +
-        "$focus focus sessions · $calendar calendar events"
+    return stringResource(
+        R.string.backup_counts_summary,
+        pluralStringResource(R.plurals.backup_count_habits, habits, habits),
+        pluralStringResource(R.plurals.backup_count_tasks, tasks, tasks),
+        pluralStringResource(R.plurals.backup_count_journal, journal, journal),
+        pluralStringResource(R.plurals.backup_count_reviews, reviews, reviews),
+        pluralStringResource(R.plurals.backup_count_focus, focus, focus),
+        pluralStringResource(R.plurals.backup_count_calendar, calendar, calendar),
+    )
 }

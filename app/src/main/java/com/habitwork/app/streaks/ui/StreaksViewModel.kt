@@ -8,8 +8,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.HabitWorkApp
 import com.habitwork.app.core.time.TimeProvider
+import com.habitwork.app.data.db.HabitCompletionEntity
 import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.HabitKind
+import com.habitwork.app.data.db.HabitReminderEntity
+import com.habitwork.app.data.db.HabitScheduleEntity
+import com.habitwork.app.data.db.StreakFreezeEntity
 import com.habitwork.app.domain.habit.CompletionDayStatus
 import com.habitwork.app.domain.habit.FreezeReason
 import com.habitwork.app.domain.habit.HabitCompletionProjector
@@ -17,6 +21,7 @@ import com.habitwork.app.domain.habit.HabitDayRecord
 import com.habitwork.app.domain.habit.HabitSchedule
 import com.habitwork.app.domain.habit.HabitStatistics
 import com.habitwork.app.domain.habit.HabitStatisticsEngine
+import com.habitwork.app.domain.habit.MilestoneCelebrationDetector
 import com.habitwork.app.domain.habit.ScheduleKind
 import com.habitwork.app.domain.habit.StreakEngine
 import com.habitwork.app.domain.habit.toHabitSchedule
@@ -28,12 +33,14 @@ import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
 import com.habitwork.app.domain.repository.ReminderRepository
 import com.habitwork.app.domain.usecase.habit.AddHabitUseCase
+import com.habitwork.app.domain.usecase.habit.ArchiveHabitUseCase
 import com.habitwork.app.domain.usecase.habit.CompleteHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.DeleteHabitUseCase
 import com.habitwork.app.domain.usecase.habit.FreezeHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.RefreshHabitStreakUseCase
 import com.habitwork.app.domain.usecase.habit.RelapseHabitUseCase
 import com.habitwork.app.domain.usecase.habit.RestartHabitUseCase
+import com.habitwork.app.domain.usecase.habit.RestoreHabitUseCase
 import com.habitwork.app.domain.usecase.habit.UndoHabitCompletionUseCase
 import com.habitwork.app.domain.usecase.habit.UndoHabitFreezeUseCase
 import com.habitwork.app.domain.usecase.habit.UpdateHabitScheduleUseCase
@@ -50,10 +57,18 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 
+data class MilestoneCelebration(
+    val habitId: Long,
+    val habitName: String,
+    val days: Int,
+)
+
 data class StreaksState(
     val habits: List<HabitWithStreak> = emptyList(),
+    val archivedHabits: List<HabitWithStreak> = emptyList(),
     val isLoading: Boolean = false,
     val quietHours: QuietHoursSettings = QuietHoursSettings(),
+    val milestoneCelebration: MilestoneCelebration? = null,
 )
 
 data class HabitWithStreak(
@@ -79,6 +94,8 @@ class StreaksViewModel(
     private val reminderSettingsRepository: ReminderSettingsRepository,
     private val addHabitUseCase: AddHabitUseCase,
     private val deleteHabitUseCase: DeleteHabitUseCase,
+    private val archiveHabitUseCase: ArchiveHabitUseCase,
+    private val restoreHabitUseCase: RestoreHabitUseCase,
     private val relapseHabitUseCase: RelapseHabitUseCase,
     private val restartHabitUseCase: RestartHabitUseCase,
     private val updateHabitUseCase: UpdateHabitUseCase,
@@ -97,106 +114,170 @@ class StreaksViewModel(
 
     private val _state = MutableStateFlow(StreaksState(isLoading = true))
     val state = _state
+    private val previousBestByHabit = mutableMapOf<Long, Int>()
+    private val celebratedMilestonesByHabit = mutableMapOf<Long, Int>()
 
     init {
         _state.update { it.copy(quietHours = reminderSettingsRepository.get()) }
         loadHabits()
     }
 
+    private data class HabitHistoryData(
+        val schedules: List<HabitScheduleEntity>,
+        val completions: List<HabitCompletionEntity>,
+        val freezes: List<StreakFreezeEntity>,
+        val reminders: List<HabitReminderEntity>,
+    )
+
     private fun loadHabits() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
-            combine(
-                repository.allHabits,
+            val historyFlow = combine(
                 historyRepository.allSchedules,
                 historyRepository.allCompletions,
                 historyRepository.allFreezes,
                 reminderRepository.allReminders,
-            ) { habits, schedules, completions, freezes, reminders ->
+            ) { schedules, completions, freezes, reminders ->
+                HabitHistoryData(schedules, completions, freezes, reminders)
+            }
+            combine(
+                repository.allHabits,
+                repository.archivedHabits,
+                historyFlow,
+            ) { habits, archivedHabits, history ->
                 val now = timeProvider.nowInstant()
                 val fallbackZone = timeProvider.zoneId().id
-                habits.map { habit ->
-                    val habitSchedules = schedules
-                        .filter { it.habitId == habit.id }
-                        .map { it.toHabitSchedule() }
-                    val completedDates = completions
-                        .filter { it.habitId == habit.id }
-                        .map { it.scheduledLocalDate }
-                        .toSet()
-                    val frozenDates = freezes
-                        .filter { it.habitId == habit.id }
-                        .map { it.localDate }
-                        .toSet()
-                    val projection = HabitCompletionProjector.project(
-                        isRoutine = habit.kind == HabitKind.ROUTINE,
-                        schedules = habitSchedules,
-                        completedDates = completedDates,
-                        frozenDates = frozenDates,
-                        nowInstant = now,
-                        fallbackZoneId = fallbackZone,
-                        days = HISTORY_DAYS,
+                habits.map { buildHabitWithStreak(it, history, now, fallbackZone) } to
+                    archivedHabits.map { buildHabitWithStreak(it, history, now, fallbackZone) }
+            }.collect { (habitList, archivedList) ->
+                val celebration = detectMilestoneCelebration(habitList)
+                _state.update {
+                    it.copy(
+                        habits = habitList,
+                        archivedHabits = archivedList,
+                        isLoading = false,
+                        milestoneCelebration = celebration ?: it.milestoneCelebration,
                     )
-                    val currentSchedule = StreakEngine.currentSchedule(habitSchedules)
-                    val habitReminders = reminders
-                        .filter { it.habitId == habit.id }
-                        .map { it.toHabitReminder() }
-                    val withStreak = if (habit.kind == HabitKind.ROUTINE) {
-                        val streak = StreakEngine.calculateRoutine(
-                            schedules = habitSchedules,
-                            completedDates = completedDates,
-                            frozenDates = frozenDates,
-                            today = projection.today,
-                        )
-                        val statistics = HabitStatisticsEngine.calculateRoutine(
-                            schedules = habitSchedules,
-                            completedDates = completedDates,
-                            frozenDates = frozenDates,
-                            today = projection.today,
-                        )
-                        HabitWithStreak(
-                            habit = habit,
-                            currentStreakDays = streak.currentStreakDays.toLong(),
-                            longestStreakDays = streak.longestStreakDays.toLong(),
-                            formattedStreak = "${streak.currentStreakDays}d streak",
-                            formattedLongestStreak = "${streak.longestStreakDays}d longest streak",
-                            today = projection.today,
-                            todayStatus = projection.todayStatus,
-                            completedToday = projection.completedToday,
-                            todayScheduled = projection.todayScheduled,
-                            recentDays = projection.recentDays,
-                            currentSchedule = currentSchedule,
-                            statistics = statistics,
-                            reminders = habitReminders,
-                        )
-                    } else {
-                        val currentDays = HabitUtils.calculateCurrentStreak(habit, timeProvider)
-                        val storedLongestDays = habit.longestStreakMillis / DAY_MILLIS
-                        // An active streak also counts toward the longest streak, even before a relapse.
-                        val longestDays = maxOf(currentDays, storedLongestDays)
-                        HabitWithStreak(
-                            habit = habit,
-                            currentStreakDays = currentDays,
-                            longestStreakDays = longestDays,
-                            formattedStreak = HabitUtils.formatStreak(habit, timeProvider),
-                            formattedLongestStreak = "${longestDays}d longest clean",
-                            today = projection.today,
-                            todayStatus = projection.todayStatus,
-                            completedToday = projection.completedToday,
-                            todayScheduled = projection.todayScheduled,
-                            recentDays = projection.recentDays,
-                            currentSchedule = currentSchedule,
-                            statistics = HabitStatisticsEngine.calculateAbstinence(
-                                currentCleanDays = currentDays.coerceAtLeast(0L).toInt(),
-                                longestCleanDays = longestDays.coerceAtLeast(0L).toInt(),
-                            ),
-                            reminders = habitReminders,
+                }
+            }
+        }
+    }
+
+    private fun detectMilestoneCelebration(habitList: List<HabitWithStreak>): MilestoneCelebration? {
+        var celebration: MilestoneCelebration? = null
+        habitList.forEach { item ->
+            val id = item.habit.id
+            val best = maxOf(item.currentStreakDays, item.longestStreakDays)
+                .coerceAtLeast(0L)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
+            val previous = previousBestByHabit[id]
+            if (previous == null) {
+                previousBestByHabit[id] = best
+            } else {
+                if (best > previous) {
+                    val reached = MilestoneCelebrationDetector.newlyReached(previous, best)
+                    val lastCelebrated = celebratedMilestonesByHabit[id] ?: 0
+                    if (reached != null && reached > lastCelebrated) {
+                        celebratedMilestonesByHabit[id] = reached
+                        celebration = MilestoneCelebration(
+                            habitId = id,
+                            habitName = item.habit.name,
+                            days = reached,
                         )
                     }
-                    withStreak
                 }
-            }.collect { habitList ->
-                _state.update { it.copy(habits = habitList, isLoading = false) }
+                previousBestByHabit[id] = best
             }
+        }
+        return celebration
+    }
+
+    fun dismissMilestoneCelebration() {
+        _state.update { it.copy(milestoneCelebration = null) }
+    }
+
+    private fun buildHabitWithStreak(
+        habit: HabitEntity,
+        history: HabitHistoryData,
+        now: java.time.Instant,
+        fallbackZone: String,
+    ): HabitWithStreak {
+        val habitSchedules = history.schedules
+            .filter { it.habitId == habit.id }
+            .map { it.toHabitSchedule() }
+        val completedDates = history.completions
+            .filter { it.habitId == habit.id }
+            .map { it.scheduledLocalDate }
+            .toSet()
+        val frozenDates = history.freezes
+            .filter { it.habitId == habit.id }
+            .map { it.localDate }
+            .toSet()
+        val projection = HabitCompletionProjector.project(
+            isRoutine = habit.kind == HabitKind.ROUTINE,
+            schedules = habitSchedules,
+            completedDates = completedDates,
+            frozenDates = frozenDates,
+            nowInstant = now,
+            fallbackZoneId = fallbackZone,
+            days = HISTORY_DAYS,
+        )
+        val currentSchedule = StreakEngine.currentSchedule(habitSchedules)
+        val habitReminders = history.reminders
+            .filter { it.habitId == habit.id }
+            .map { it.toHabitReminder() }
+        return if (habit.kind == HabitKind.ROUTINE) {
+            val streak = StreakEngine.calculateRoutine(
+                schedules = habitSchedules,
+                completedDates = completedDates,
+                frozenDates = frozenDates,
+                today = projection.today,
+            )
+            val statistics = HabitStatisticsEngine.calculateRoutine(
+                schedules = habitSchedules,
+                completedDates = completedDates,
+                frozenDates = frozenDates,
+                today = projection.today,
+            )
+            HabitWithStreak(
+                habit = habit,
+                currentStreakDays = streak.currentStreakDays.toLong(),
+                longestStreakDays = streak.longestStreakDays.toLong(),
+                formattedStreak = "${streak.currentStreakDays}d streak",
+                formattedLongestStreak = "${streak.longestStreakDays}d longest streak",
+                today = projection.today,
+                todayStatus = projection.todayStatus,
+                completedToday = projection.completedToday,
+                todayScheduled = projection.todayScheduled,
+                recentDays = projection.recentDays,
+                currentSchedule = currentSchedule,
+                statistics = statistics,
+                reminders = habitReminders,
+            )
+        } else {
+            val currentDays = HabitUtils.calculateCurrentStreak(habit, timeProvider)
+            val storedLongestDays = habit.longestStreakMillis / DAY_MILLIS
+            // An active streak also counts toward the longest streak, even before a relapse.
+            val longestDays = maxOf(currentDays, storedLongestDays)
+            HabitWithStreak(
+                habit = habit,
+                currentStreakDays = currentDays,
+                longestStreakDays = longestDays,
+                formattedStreak = HabitUtils.formatStreak(habit, timeProvider),
+                formattedLongestStreak = "${longestDays}d longest clean",
+                today = projection.today,
+                todayStatus = projection.todayStatus,
+                completedToday = projection.completedToday,
+                todayScheduled = projection.todayScheduled,
+                recentDays = projection.recentDays,
+                currentSchedule = currentSchedule,
+                statistics = HabitStatisticsEngine.calculateAbstinence(
+                    currentCleanDays = currentDays.coerceAtLeast(0L).toInt(),
+                    longestCleanDays = longestDays.coerceAtLeast(0L).toInt(),
+                ),
+                reminders = habitReminders,
+            )
         }
     }
 
@@ -206,6 +287,19 @@ class StreaksViewModel(
         }
     }
 
+    fun archiveHabit(habitId: Long) {
+        viewModelScope.launch {
+            archiveHabitUseCase(habitId)
+        }
+    }
+
+    fun restoreHabit(habitId: Long) {
+        viewModelScope.launch {
+            restoreHabitUseCase(habitId)
+        }
+    }
+
+    /** Permanent delete. Only offered for archived habits in the UI. */
     fun deleteHabit(habitId: Long) {
         viewModelScope.launch {
             deleteHabitUseCase(habitId)
@@ -313,9 +407,9 @@ class StreaksViewModel(
         }
     }
 
-    fun saveQuietHours(settings: QuietHoursSettings) {
-        reminderSettingsRepository.set(settings)
-        _state.update { it.copy(quietHours = settings) }
+    /** Re-reads quiet hours, for example after a change in Settings. */
+    fun refreshQuietHours() {
+        _state.update { it.copy(quietHours = reminderSettingsRepository.get()) }
     }
 
     companion object {
@@ -333,6 +427,8 @@ class StreaksViewModel(
                     container.reminderSettingsRepository,
                     container.addHabitUseCase,
                     container.deleteHabitUseCase,
+                    container.archiveHabitUseCase,
+                    container.restoreHabitUseCase,
                     container.relapseHabitUseCase,
                     container.restartHabitUseCase,
                     container.updateHabitUseCase,

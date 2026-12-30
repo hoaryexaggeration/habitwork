@@ -26,9 +26,10 @@ export class BackupController {
     @Req() req: any,
     @Headers('x-backup-base-revision') baseRevision?: string,
     @Headers('x-device-label') deviceLabel?: string,
+    @Headers('x-idempotency-key') idempotencyKey?: string,
   ) {
     const rawBody: Buffer | undefined = req.rawBody;
-    return this.backup.upload(userId, rawBody, baseRevision, deviceLabel);
+    return this.backup.upload(userId, rawBody, baseRevision, deviceLabel, idempotencyKey);
   }
 
   @Get('download')

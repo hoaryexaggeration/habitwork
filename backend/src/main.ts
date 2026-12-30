@@ -5,6 +5,7 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/http-exception.filter';
 import { AppError } from './common/errors';
 import { isBackupUpload, rawBackupBody } from './common/raw-backup';
+import { applySecurity } from './common/security';
 
 export function validationPipe(): ValidationPipe {
   return new ValidationPipe({
@@ -39,6 +40,7 @@ export function validationPipe(): ValidationPipe {
 async function bootstrap() {
   const express = require('express');
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'], bodyParser: false });
+  applySecurity(app);
   app.use((req: any, _res: any, next: any) => {
     if (isBackupUpload(req)) {
       rawBackupBody(req, _res, next);

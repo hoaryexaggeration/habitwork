@@ -12,7 +12,7 @@ suspend fun syncHabitReminders(
 ) {
     reminders.forEach { entity ->
         val reminder = entity.toHabitReminder()
-        if (habit.state == HabitState.ACTIVE && reminder.enabled) {
+        if (habit.state == HabitState.ACTIVE && !habit.archived && reminder.enabled) {
             scheduler.schedule(reminder, habit.name)
         } else {
             scheduler.cancel(reminder.id)

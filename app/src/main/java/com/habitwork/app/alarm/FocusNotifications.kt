@@ -25,10 +25,10 @@ object FocusNotifications {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ongoing = NotificationChannel(
             CHANNEL_FOCUS,
-            "Focus timer",
+            context.getString(R.string.focus_channel_timer_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Active focus timer with a live timer"
+            description = context.getString(R.string.focus_channel_timer_desc)
             setSound(null, null)
             enableVibration(false)
         }
@@ -36,25 +36,39 @@ object FocusNotifications {
 
         val alerts = NotificationChannel(
             CHANNEL_FOCUS_ALERTS,
-            "Focus completion alerts",
+            context.getString(R.string.focus_channel_alerts_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Sound and vibration when a focus phase or session ends"
+            description = context.getString(R.string.focus_channel_alerts_desc)
             enableVibration(true)
         }
         manager.createNotificationChannel(alerts)
     }
 
-    fun phaseLabel(session: FocusSession): String = when (session.kind) {
-        FocusSessionKind.POMODORO -> if (session.currentPhase == FocusPhase.FOCUS) "Focus" else "Break"
-        FocusSessionKind.INTERVAL -> if (session.currentPhase == FocusPhase.FOCUS) "Work" else "Rest"
-        FocusSessionKind.COUNTDOWN -> "Countdown"
-        FocusSessionKind.STOPWATCH -> "Stopwatch"
-        FocusSessionKind.HABIT -> "Habit timer"
+    fun phaseLabel(context: Context, session: FocusSession): String = when (session.kind) {
+        FocusSessionKind.POMODORO -> context.getString(
+            if (session.currentPhase == FocusPhase.FOCUS) R.string.focus_phase_focus else R.string.focus_phase_break
+        )
+        FocusSessionKind.INTERVAL -> context.getString(
+            if (session.currentPhase == FocusPhase.FOCUS) R.string.focus_phase_work else R.string.focus_phase_rest
+        )
+        FocusSessionKind.COUNTDOWN -> context.getString(R.string.focus_kind_countdown)
+        FocusSessionKind.STOPWATCH -> context.getString(R.string.focus_kind_stopwatch)
+        FocusSessionKind.HABIT -> context.getString(R.string.focus_kind_habit)
     }
 
-    fun roundLabel(session: FocusSession): String =
-        if (session.rounds > 1) "Round ${session.currentRound}/${session.rounds}" else ""
+    private fun kindLabel(context: Context, kind: FocusSessionKind): String = context.getString(
+        when (kind) {
+            FocusSessionKind.POMODORO -> R.string.focus_kind_pomodoro
+            FocusSessionKind.COUNTDOWN -> R.string.focus_kind_countdown
+            FocusSessionKind.STOPWATCH -> R.string.focus_kind_stopwatch
+            FocusSessionKind.INTERVAL -> R.string.focus_kind_interval
+            FocusSessionKind.HABIT -> R.string.focus_kind_habit
+        }
+    )
+
+    fun roundLabel(context: Context, session: FocusSession): String =
+        if (session.rounds > 1) context.getString(R.string.focus_notif_round, session.currentRound, session.rounds) else ""
 
     fun showOngoing(
         context: Context,
@@ -66,17 +80,17 @@ object FocusNotifications {
         ensureChannels(context)
         val remaining = FocusTimerEngine.remainingMillis(session, nowElapsedMillis, bootCount)
         val elapsedFocus = FocusTimerEngine.totalFocusElapsedMillis(session, nowElapsedMillis, bootCount)
-        val title = session.kind.title
-        val phase = phaseLabel(session)
-        val round = roundLabel(session)
-        val suffix = if (round.isBlank()) "" else " · $round"
+        val title = kindLabel(context, session.kind)
+        val phase = phaseLabel(context, session)
+        val round = roundLabel(context, session)
+        val suffix = if (round.isBlank()) "" else context.getString(R.string.focus_notif_dot_prefix, round)
         val text = when {
             session.status == FocusSessionStatus.PAUSED && remaining != null ->
-                "$phase$suffix · Paused · ${formatRemaining(remaining)} left"
+                context.getString(R.string.focus_notif_paused_remaining, phase, suffix, formatRemaining(remaining))
             session.status == FocusSessionStatus.PAUSED ->
-                "$phase$suffix · Paused · ${formatElapsed(elapsedFocus)}"
-            remaining != null -> "$phase$suffix · ${formatRemaining(remaining)} left"
-            else -> "$phase$suffix · ${formatElapsed(elapsedFocus)}"
+                context.getString(R.string.focus_notif_paused_elapsed, phase, suffix, formatElapsed(elapsedFocus))
+            remaining != null -> context.getString(R.string.focus_notif_remaining, phase, suffix, formatRemaining(remaining))
+            else -> context.getString(R.string.focus_notif_elapsed, phase, suffix, formatElapsed(elapsedFocus))
         }
         val builder = NotificationCompat.Builder(context, CHANNEL_FOCUS)
             .setSmallIcon(R.drawable.ic_stat_habitwork)
@@ -108,9 +122,14 @@ object FocusNotifications {
         val focusText = formatElapsed(session.focusElapsedMillis)
         val builder = alertBuilder(
             context = context,
-            title = "Focus session complete",
-            text = "${session.kind.title} · $focusText focus",
-        ).setSubText(if (session.kind == FocusSessionKind.STOPWATCH) "Stopwatch saved" else "Session saved")
+            title = context.getString(R.string.focus_notif_complete_title),
+            text = context.getString(R.string.focus_notif_complete_text, kindLabel(context, session.kind), focusText),
+        ).setSubText(
+            context.getString(
+                if (session.kind == FocusSessionKind.STOPWATCH) R.string.focus_notif_stopwatch_saved
+                else R.string.focus_notif_session_saved
+            )
+        )
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(ALERT_ID, builder.build())
     }
@@ -118,18 +137,17 @@ object FocusNotifications {
     fun showPhaseAlert(context: Context, session: FocusSession) {
         if (session.status != FocusSessionStatus.RUNNING) return
         ensureChannels(context)
-        val phase = phaseLabel(session)
-        val round = roundLabel(session)
-        val title = if (session.currentPhase == FocusPhase.FOCUS) {
-            if (session.kind == FocusSessionKind.INTERVAL) "Work time" else "Focus time"
-        } else {
-            if (session.kind == FocusSessionKind.INTERVAL) "Rest time" else "Break time"
-        }
-        val text = buildString {
-            append(session.kind.title)
-            if (round.isNotBlank()) append(" · ").append(round)
-            append(" · ").append(phase)
-        }
+        val phase = phaseLabel(context, session)
+        val round = roundLabel(context, session)
+        val title = context.getString(
+            if (session.currentPhase == FocusPhase.FOCUS) {
+                if (session.kind == FocusSessionKind.INTERVAL) R.string.focus_notif_work_time else R.string.focus_notif_focus_time
+            } else {
+                if (session.kind == FocusSessionKind.INTERVAL) R.string.focus_notif_rest_time else R.string.focus_notif_break_time
+            }
+        )
+        val roundSuffix = if (round.isNotBlank()) context.getString(R.string.focus_notif_dot_prefix, round) else ""
+        val text = context.getString(R.string.focus_notif_alert_text, kindLabel(context, session.kind), roundSuffix, phase)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(ALERT_ID, alertBuilder(context, title, text).build())
     }

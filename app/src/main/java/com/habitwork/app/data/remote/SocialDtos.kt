@@ -156,6 +156,16 @@ data class UpdatePrivacyRequest(
 data class DeleteAccountRequest(val password: String, val confirm: String)
 
 @Serializable
+data class ForgotPasswordRequest(val email: String)
+
+@Serializable
+data class ResetPasswordRequest(
+    val email: String,
+    val code: String,
+    val newPassword: String,
+)
+
+@Serializable
 data class SendRequestBody(val username: String)
 
 @Serializable

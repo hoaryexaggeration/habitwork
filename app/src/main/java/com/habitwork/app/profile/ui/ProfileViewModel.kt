@@ -20,6 +20,7 @@ import com.habitwork.app.domain.focus.FocusSession
 import com.habitwork.app.domain.focus.FocusSessionStatus
 import com.habitwork.app.domain.habit.StreakEngine
 import com.habitwork.app.domain.habit.toHabitSchedule
+import com.habitwork.app.domain.repository.BackupRepository
 import com.habitwork.app.domain.repository.ContactRepository
 import com.habitwork.app.domain.repository.FocusRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
@@ -55,6 +56,8 @@ data class ProfileState(
     val allies: List<AllySummaryUi> = emptyList(),
     val accountUsername: String? = null,
     val accountDisplayName: String? = null,
+    val cloudRestoreAvailable: Boolean = false,
+    val cloudRestoreLabel: String? = null,
 )
 
 private data class ProfileBaseState(
@@ -74,6 +77,7 @@ class ProfileViewModel(
     private val focusRepository: FocusRepository,
     private val timeProvider: TimeProvider,
     private val socialRepository: SocialRepository? = null,
+    private val backupRepository: BackupRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileState(isLoading = true))
@@ -94,6 +98,38 @@ class ProfileViewModel(
                         accountDisplayName = session?.displayName,
                     )
                 }
+                refreshCloudRestore()
+            }
+        }
+    }
+
+    /** Prompt to restore when this phone has no local data but the account has a cloud copy. */
+    fun refreshCloudRestore() {
+        val backup = backupRepository ?: return
+        viewModelScope.launch {
+            val session = backup.session.value
+            if (session == null) {
+                _state.update {
+                    it.copy(cloudRestoreAvailable = false, cloudRestoreLabel = null)
+                }
+                return@launch
+            }
+            val localEmpty = runCatching { !backup.hasLocalData() }.getOrDefault(false)
+            if (!localEmpty) {
+                _state.update {
+                    it.copy(cloudRestoreAvailable = false, cloudRestoreLabel = null)
+                }
+                return@launch
+            }
+            val metadata = runCatching { backup.getCloudMetadata() }.getOrNull()
+            _state.update {
+                it.copy(
+                    cloudRestoreAvailable = metadata != null,
+                    cloudRestoreLabel = metadata?.let { m ->
+                        val device = m.deviceLabel?.takeIf { d -> d.isNotBlank() } ?: "another device"
+                        "$device · ${m.updatedAt.take(10)}"
+                    },
+                )
             }
         }
     }
@@ -142,6 +178,8 @@ class ProfileViewModel(
                     profile.copy(
                         accountUsername = current.accountUsername,
                         accountDisplayName = current.accountDisplayName,
+                        cloudRestoreAvailable = current.cloudRestoreAvailable,
+                        cloudRestoreLabel = current.cloudRestoreLabel,
                     )
                 }
             }
@@ -214,6 +252,7 @@ class ProfileViewModel(
                     container.focusRepository,
                     container.timeProvider,
                     container.socialRepository,
+                    container.backupRepository,
                 )
             }
         }

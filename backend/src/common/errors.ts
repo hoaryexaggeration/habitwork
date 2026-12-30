@@ -13,6 +13,13 @@ export class AppError extends HttpException {
   }
 }
 
+export const backupIdempotencyConflict = () =>
+  new AppError(
+    409,
+    'BACKUP_IDEMPOTENCY_CONFLICT',
+    'This retry does not match the original upload.',
+  );
+
 export const backupChanged = (payloadSha256: string, revision: number) =>
   new AppError(409, 'BACKUP_CHANGED', 'The cloud copy is newer.', 'X-Backup-Base-Revision', undefined, {
     payloadSha256,

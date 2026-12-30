@@ -1,5 +1,7 @@
 package com.habitwork.app.contacts.ui
 
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,11 +59,9 @@ import com.habitwork.app.data.db.AccountabilityContactEntity
 import com.habitwork.app.ui.TimePickerDialog
 import com.habitwork.app.ui.components.DuolingoButton
 import com.habitwork.app.util.DateUtils
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
 
-private val AlliesPink = Color(0xFFFF5C8A)
-private val AlliesPurple = Color(0xFFA77BFF)
-private val AlliesGreen = Color(0xFF22C55E)
-private val AlliesOrange = Color(0xFFFF9F1C)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +79,7 @@ fun ContactsScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF3A1F3D),
+                        HabitTints.Rose,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -105,30 +104,30 @@ fun ContactsScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.streaks_back),
                             tint = MaterialTheme.colorScheme.onBackground,
                         )
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Allies",
+                        text = stringResource(R.string.contacts_allies),
                         fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Your support circle",
+                        text = stringResource(R.string.contacts_your_support_circle),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (!state.isLoading && state.contacts.isNotEmpty()) {
                     DuolingoButton(
-                        text = "Add ally",
+                        text = stringResource(R.string.contacts_add_ally),
                         onClick = { showAddDialog = true },
                         leadingIcon = Icons.Default.PersonAdd,
-                        containerColor = AlliesPink,
+                        containerColor = HabitAccents.Pink,
                         horizontalPadding = 12.dp,
                         verticalPadding = 8.dp,
                     )
@@ -188,36 +187,36 @@ fun EmptyContactsState(onAddContact: () -> Unit) {
                 modifier = Modifier
                     .size(96.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(AlliesPurple, AlliesPink))),
+                    .background(Brush.linearGradient(listOf(HabitAccents.Purple, HabitAccents.Pink))),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Group,
-                    contentDescription = "Allies",
-                    tint = Color.White,
+                    contentDescription = stringResource(R.string.contacts_allies),
+                    tint = HabitAccents.OnAccent,
                     modifier = Modifier.size(46.dp)
                 )
             }
             Text(
-                text = "No allies yet",
+                text = stringResource(R.string.contacts_no_allies_yet),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Add someone you trust to keep you accountable. " +
-                    "Allies are local reminders; HabitWork does not send messages for you.",
+                text = stringResource(R.string.contacts_add_someone_you_trust_to_keep_you_accountabl) +
+                    stringResource(R.string.contacts_local_reminders_note),
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             DuolingoButton(
-                text = "Add ally",
+                text = stringResource(R.string.contacts_add_ally),
                 onClick = onAddContact,
                 leadingIcon = Icons.Default.PersonAdd,
-                containerColor = AlliesPink,
+                containerColor = HabitAccents.Pink,
                 horizontalPadding = 24.dp,
                 verticalPadding = 14.dp,
                 modifier = Modifier.padding(top = 8.dp),
@@ -232,7 +231,7 @@ fun ContactCard(
     onToggleDaily: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val accent = if (contact.sendDaily) AlliesGreen else MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = if (contact.sendDaily) HabitAccents.Green else MaterialTheme.colorScheme.onSurfaceVariant
     val initial = contact.name.trim().take(1).uppercase().ifEmpty { "A" }
 
     Card(
@@ -243,7 +242,7 @@ fun ContactCard(
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (contact.sendDaily) AlliesGreen.copy(alpha = 0.4f)
+            color = if (contact.sendDaily) HabitAccents.Green.copy(alpha = 0.4f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
         ),
     ) {
@@ -260,14 +259,14 @@ fun ContactCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(AlliesPurple, AlliesPink))),
+                        .background(Brush.linearGradient(listOf(HabitAccents.Purple, HabitAccents.Pink))),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = initial,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = HabitAccents.OnAccent,
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -287,7 +286,7 @@ fun ContactCard(
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete ally",
+                        contentDescription = stringResource(R.string.contacts_delete_ally),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -299,7 +298,7 @@ fun ContactCard(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
             ) {
                 Text(
-                    text = "\"${contact.message}\"",
+                    text = stringResource(R.string.contacts_message_quote, contact.message),
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -329,16 +328,23 @@ fun ContactCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (contact.sendDaily) "Daily check-in" else "Daily check-in off",
+                        text = if (contact.sendDaily) {
+                    stringResource(R.string.contacts_daily_check_in)
+                } else {
+                    stringResource(R.string.contacts_daily_check_in_off)
+                },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = if (contact.sendDaily) {
-                            "At ${DateUtils.formatTime(contact.dailyHour, contact.dailyMinute)}"
+                            stringResource(
+                                R.string.contacts_daily_at,
+                                DateUtils.formatTime(contact.dailyHour, contact.dailyMinute),
+                            )
                         } else {
-                            "Turn on for a daily reminder"
+                            stringResource(R.string.contacts_daily_reminder_hint)
                         },
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -367,7 +373,8 @@ fun AddContactDialog(
 ) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("Hey, how's your streak going?") }
+    val defaultMessage = stringResource(R.string.contacts_default_message)
+    var message by remember { mutableStateOf(defaultMessage) }
     var sendDaily by remember { mutableStateOf(false) }
     var dailyHour by remember { mutableStateOf(20) }
     var dailyMinute by remember { mutableStateOf(0) }
@@ -375,7 +382,7 @@ fun AddContactDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Ally", fontWeight = FontWeight.ExtraBold) },
+        title = { Text(stringResource(R.string.contacts_add_ally_2), fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -386,7 +393,7 @@ fun AddContactDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.contacts_name)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -395,7 +402,7 @@ fun AddContactDialog(
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("Phone number") },
+                    label = { Text(stringResource(R.string.contacts_phone_number)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -404,8 +411,8 @@ fun AddContactDialog(
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
-                    label = { Text("Check-in message") },
-                    placeholder = { Text("Hey, how's your streak going?") },
+                    label = { Text(stringResource(R.string.contacts_check_in_message)) },
+                    placeholder = { Text(stringResource(R.string.contacts_hey_how_s_your_streak_going)) },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -415,7 +422,7 @@ fun AddContactDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Daily check-in",
+                        text = stringResource(R.string.challenge_daily_check_in),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -436,7 +443,7 @@ fun AddContactDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Time",
+                            text = stringResource(R.string.contacts_time),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
@@ -444,13 +451,13 @@ fun AddContactDialog(
                         Surface(
                             onClick = { showTimePicker = true },
                             shape = RoundedCornerShape(12.dp),
-                            color = AlliesOrange.copy(alpha = 0.18f),
+                            color = HabitAccents.Gold.copy(alpha = 0.18f),
                         ) {
                             Text(
                                 text = DateUtils.formatTime(dailyHour, dailyMinute),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = AlliesOrange,
+                                color = HabitAccents.Gold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             )
                         }
@@ -458,7 +465,7 @@ fun AddContactDialog(
                 }
 
                 Text(
-                    text = "Allies stay on this phone. HabitWork does not send messages for you.",
+                    text = stringResource(R.string.contacts_allies_stay_on_this_phone_habitwork_does_not),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -473,12 +480,12 @@ fun AddContactDialog(
                 },
                 enabled = name.isNotBlank() && phone.isNotBlank()
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.streaks_save), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.streaks_cancel))
             }
         }
     )

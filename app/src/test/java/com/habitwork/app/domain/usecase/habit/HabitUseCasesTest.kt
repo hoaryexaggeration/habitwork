@@ -355,4 +355,62 @@ class HabitUseCasesTest {
         assertEquals(listOf(reminder.id), scheduler.cancelled)
         assertTrue(scheduler.scheduled.isEmpty())
     }
+
+    @Test
+    fun archiveHabitMarksArchivedStampsTimeAndCancelsReminders() = runTest {
+        val original = habit(id = 5L)
+        val repository = FakeHabitRepository().apply { habits[5L] = original }
+        val reminderRepository = FakeReminderRepository()
+        val reminder = seedReminder(reminderRepository, habitId = 5L)
+        val scheduler = FakeReminderScheduler()
+        val useCase = ArchiveHabitUseCase(repository, reminderRepository, scheduler, time)
+
+        useCase(5L)
+
+        val archived = repository.habits.getValue(5L)
+        assertTrue(archived.archived)
+        assertEquals(nowMillis, archived.archivedAtEpochMillis)
+        assertEquals(listOf(reminder.id), scheduler.cancelled)
+        assertTrue(scheduler.scheduled.isEmpty())
+
+        // Archiving again is a no-op.
+        useCase(5L)
+        assertEquals(listOf(reminder.id), scheduler.cancelled)
+        assertEquals(archived, repository.habits.getValue(5L))
+    }
+
+    @Test
+    fun archiveHabitUnknownIdDoesNothing() = runTest {
+        val repository = FakeHabitRepository()
+        val reminderRepository = FakeReminderRepository()
+        val scheduler = FakeReminderScheduler()
+        val useCase = ArchiveHabitUseCase(repository, reminderRepository, scheduler, time)
+
+        useCase(99L)
+
+        assertTrue(repository.habits.isEmpty())
+        assertTrue(scheduler.scheduled.isEmpty())
+        assertTrue(scheduler.cancelled.isEmpty())
+    }
+
+    @Test
+    fun restoreHabitClearsArchiveAndReschedulesEnabledReminders() = runTest {
+        val original = habit(id = 5L).copy(archived = true, archivedAtEpochMillis = 1234L)
+        val repository = FakeHabitRepository().apply { habits[5L] = original }
+        val reminderRepository = FakeReminderRepository()
+        val enabledReminder = seedReminder(reminderRepository, habitId = 5L, hour = 8)
+        val disabledReminder = seedReminder(reminderRepository, habitId = 5L, hour = 9, enabled = false)
+        val scheduler = FakeReminderScheduler()
+        val useCase = RestoreHabitUseCase(repository, reminderRepository, scheduler)
+
+        useCase(5L)
+
+        val restored = repository.habits.getValue(5L)
+        assertFalse(restored.archived)
+        assertNull(restored.archivedAtEpochMillis)
+        assertEquals(1, scheduler.scheduled.size)
+        assertEquals(enabledReminder.id, scheduler.scheduled.single().first.id)
+        assertEquals(original.name, scheduler.scheduled.single().second)
+        assertEquals(listOf(disabledReminder.id), scheduler.cancelled)
+    }
 }

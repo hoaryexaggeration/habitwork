@@ -1,7 +1,6 @@
 package com.habitwork.app.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -21,10 +20,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.habitwork.app.ui.motion.rememberReduceMotion
+import com.habitwork.app.ui.theme.HabitAccents
 
 /**
- * Duolingo-style colorful tab icon. The selected icon bounces, wiggles,
- * then keeps a gentle pulse while it stays selected.
+ * Duolingo-style colorful tab icon. The selected icon bounces and wiggles
+ * once, then rests. Reduced motion skips the animation.
  */
 @Composable
 fun AnimatedTabIcon(
@@ -34,10 +35,16 @@ fun AnimatedTabIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = rememberReduceMotion()
     val scale = remember { Animatable(1f) }
     val rotation = remember { Animatable(0f) }
 
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, reduceMotion) {
+        if (reduceMotion) {
+            scale.snapTo(1f)
+            rotation.snapTo(0f)
+            return@LaunchedEffect
+        }
         if (selected) {
             scale.snapTo(0.82f)
             rotation.snapTo(-14f)
@@ -52,16 +59,6 @@ fun AnimatedTabIcon(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = 0.45f, stiffness = 420f),
             )
-            while (true) {
-                scale.animateTo(
-                    targetValue = 1.09f,
-                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-                )
-                scale.animateTo(
-                    targetValue = 0.98f,
-                    animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-                )
-            }
         } else {
             rotation.animateTo(targetValue = 0f, animationSpec = tween(120))
             scale.animateTo(
@@ -99,7 +96,7 @@ fun AnimatedTabIcon(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (selected) Color.White else colors.first().copy(alpha = 0.88f),
+                tint = if (selected) HabitAccents.OnAccent else colors.first().copy(alpha = 0.88f),
                 modifier = Modifier.size(25.dp),
             )
         }

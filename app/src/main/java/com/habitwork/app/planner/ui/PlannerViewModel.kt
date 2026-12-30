@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.AppContainer
 import com.habitwork.app.HabitWorkApp
+import com.habitwork.app.data.db.HabitEntity
 import com.habitwork.app.data.db.TaskEntity
 import com.habitwork.app.data.db.TaskEventEntity
 import com.habitwork.app.data.db.TaskListEntity
@@ -25,6 +26,11 @@ import kotlinx.coroutines.launch
 enum class PlannerScope { ALL, DAY, OVERDUE, ARCHIVED }
 
 enum class TaskSortOption { DUE_DATE, PRIORITY, TITLE, CREATED }
+
+data class HabitOptionUi(
+    val id: Long,
+    val name: String,
+)
 
 private data class TaskListFilter(
     val inboxOnly: Boolean = false,
@@ -44,10 +50,14 @@ data class PlannerState(
     val sortOption: TaskSortOption = TaskSortOption.DUE_DATE,
     val lastDeletedTask: TaskEntity? = null,
     val lastDeletedSubtasks: List<TaskSubtaskEntity> = emptyList(),
+    val habits: List<HabitOptionUi> = emptyList(),
+    val habitNames: Map<Long, String> = emptyMap(),
+    val saveError: String? = null,
 )
 
 class PlannerViewModel(private val container: AppContainer) : ViewModel() {
     private val repository = container.taskRepository
+    private val habitRepository = container.habitRepository
 
     private val selectedDay = MutableStateFlow(DateUtils.todayKey())
     private val scope = MutableStateFlow(PlannerScope.ALL)
@@ -56,6 +66,7 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
     private val sortOption = MutableStateFlow(TaskSortOption.DUE_DATE)
     private data class DeletedTask(val task: TaskEntity, val subtasks: List<TaskSubtaskEntity>)
     private val lastDeleted = MutableStateFlow<DeletedTask?>(null)
+    private val saveError = MutableStateFlow<String?>(null)
 
     private val filters = combine(selectedDay, scope, listFilter, searchQuery, sortOption) { dayKey, currentScope, filter, query, sort ->
         PlannerFilter(dayKey, currentScope, filter, query, sort)
@@ -69,13 +80,42 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
         val sortOption: TaskSortOption,
     )
 
+    private data class PlannerContent(
+        val tasks: List<TaskEntity>,
+        val lists: List<TaskListEntity>,
+        val subtasks: List<TaskSubtaskEntity>,
+    )
+
+    private data class PlannerExtras(
+        val deleted: DeletedTask?,
+        val activeHabits: List<HabitEntity>,
+        val archivedHabits: List<HabitEntity>,
+    )
+
     val state: StateFlow<PlannerState> = combine(
-        repository.observeAllTasks(),
-        repository.observeLists(),
-        repository.observeAllSubtasks(),
+        combine(
+            repository.observeAllTasks(),
+            repository.observeLists(),
+            repository.observeAllSubtasks(),
+        ) { tasks, lists, subtasks ->
+            PlannerContent(tasks, lists, subtasks)
+        },
         filters,
-        lastDeleted,
-    ) { tasks, lists, subtasks, selection, deleted ->
+        combine(
+            lastDeleted,
+            combine(
+                habitRepository.allHabits,
+                habitRepository.archivedHabits,
+            ) { active, archived -> Pair(active, archived) },
+        ) { deleted, (active, archived) ->
+            PlannerExtras(deleted = deleted, activeHabits = active, archivedHabits = archived)
+        },
+        saveError,
+    ) { content, selection, extras, error ->
+        val tasks = content.tasks
+        val lists = content.lists
+        val subtasks = content.subtasks
+        val deleted = extras.deleted
         val (dayKey, currentScope, filter, query, sort) = selection
         val today = DateUtils.todayKey()
         val todayDate = DateUtils.parseDayKey(today)
@@ -117,6 +157,11 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
             sortOption = sort,
             lastDeletedTask = deleted?.task,
             lastDeletedSubtasks = deleted?.subtasks ?: emptyList(),
+            habits = extras.activeHabits
+                .map { HabitOptionUi(id = it.id, name = it.name) }
+                .sortedBy { it.name.lowercase() },
+            habitNames = (extras.activeHabits + extras.archivedHabits).associate { it.id to it.name },
+            saveError = error,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -150,12 +195,27 @@ class PlannerViewModel(private val container: AppContainer) : ViewModel() {
 
     fun saveTask(task: TaskEntity, newSubtasks: List<String> = emptyList()) {
         viewModelScope.launch {
-            if (task.id == 0L) {
-                container.createTaskUseCase(task, newSubtasks)
-            } else {
-                container.updateTaskUseCase(task)
+            val linkedHabitId = task.linkedHabitId
+            if (linkedHabitId != null && habitRepository.getHabit(linkedHabitId) == null) {
+                saveError.value = "Linked habit not found"
+                return@launch
+            }
+            runCatching {
+                if (task.id == 0L) {
+                    container.createTaskUseCase(task, newSubtasks)
+                } else {
+                    container.updateTaskUseCase(task)
+                }
+            }.onSuccess {
+                saveError.value = null
+            }.onFailure { error ->
+                saveError.value = error.message?.takeIf { it.isNotBlank() } ?: "Could not save task"
             }
         }
+    }
+
+    fun clearSaveError() {
+        saveError.value = null
     }
 
     fun toggleTask(task: TaskEntity) {

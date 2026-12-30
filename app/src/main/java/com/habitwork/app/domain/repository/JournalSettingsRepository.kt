@@ -6,4 +6,6 @@ interface JournalSettingsRepository {
     fun setPreviewsHidden(hidden: Boolean)
     fun wereDefaultTemplatesSeeded(): Boolean
     fun markDefaultTemplatesSeeded()
+    fun isJournalEncryptionMigrated(): Boolean
+    fun markJournalEncryptionMigrated()
 }

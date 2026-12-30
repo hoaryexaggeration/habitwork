@@ -61,7 +61,7 @@ class Migration7To8Test {
         V7DatabaseFixture.createPopulated(context, dbName)
         val room = openCurrentDatabase()
         try {
-            assertEquals(12, version(room))
+            assertEquals(14, version(room))
 
             val habits = room.habitDao().allSnapshot().associateBy { it.id }
             assertEquals(3, habits.size)
@@ -116,7 +116,7 @@ class Migration7To8Test {
 
         val reopened = openCurrentDatabase()
         try {
-            assertEquals(12, version(reopened))
+            assertEquals(14, version(reopened))
             assertEquals(1, reopened.journalDao().allSnapshot().size)
             assertEquals("Private entry", reopened.journalDao().allSnapshot().single().body)
             assertEquals(1, reopened.journalDao().templatesSnapshot().size)

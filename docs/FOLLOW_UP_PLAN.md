@@ -16,7 +16,7 @@ Deferred items split into slices. Each slice ends with a build.
 | F7 | Task links to focus sessions | Phase 04/06 |
 | F8 | Journal encryption | Phase 07 |
 | F9 | Journal export | Phase 07 |
-| F10 | Journal backup and restore | Phase 10 |
+| F10 | Journal backup and restore | Phase 10 (DONE) |
 | F11 | Password reset | Phase 08/09 |
 | F12 | Push nudges | New capability |
 
@@ -39,6 +39,6 @@ Added `linkedHabitId: Long?` to `TaskEntity`, bumped Room schema to v9, added `M
 - F7 Task links to focus sessions: DONE. Added `linkedFocusSessionId` column on `tasks` (Room v11 -> v12, MIGRATION_11_12), exported `12.json`, updated migration/baseline tests. Completing a focus session linked to a task now records `linkedFocusSessionId` on that task; Planner shows the linked focus session id. APK: dist/phase-00/habitwork-v0.07.apk.
 - F8 Journal encryption: needs a crypto library decision and key storage. Deferred.
 - F9 Journal export: file export + share. Deferred.
-- F10 Journal backup and restore: Phase 10 scope.
+- F10 Journal backup and restore: DONE in Phase 10. Backup snapshots now include journal entries, focus presets, tombstones and all existing synced tables; opt-in consent includes journal text and habit names. Local backup file export/import also works without an account. Room v13 with MIGRATION_12_13; backend additive sync migration. APK: dist/phase-10/habitwork-v10.04.apk. Phone restore check NOT RUN.
 - F11 Password reset: backend token endpoint + email service + UI. Deferred.
 - F12 Push nudges: needs FCM and a push service. Deferred.

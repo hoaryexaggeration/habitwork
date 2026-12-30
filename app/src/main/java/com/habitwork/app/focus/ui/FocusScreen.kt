@@ -1,5 +1,8 @@
 package com.habitwork.app.focus.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
@@ -9,6 +12,11 @@ import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -81,9 +89,13 @@ import com.habitwork.app.domain.focus.FocusPreset
 import com.habitwork.app.domain.focus.FocusSession
 import com.habitwork.app.domain.focus.FocusSessionKind
 import com.habitwork.app.domain.focus.FocusSessionStatus
+import com.habitwork.app.domain.focus.FocusProgress
 import com.habitwork.app.domain.focus.FocusStatistics
 import com.habitwork.app.domain.focus.FocusTimerEngine
 import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.components.rememberAppHaptics
+import com.habitwork.app.ui.motion.Motion
+import com.habitwork.app.ui.motion.rememberReduceMotion
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -94,6 +106,24 @@ fun FocusScreen(
     viewModel: FocusViewModel = viewModel(factory = FocusViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = rememberAppHaptics()
+    val latestCompleted = state.historySessions.firstOrNull { it.status == FocusSessionStatus.COMPLETED }
+    var completedReady by remember { mutableStateOf(false) }
+    var lastCompletedId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(state.isLoading, latestCompleted?.id) {
+        if (!completedReady) {
+            if (!state.isLoading) {
+                lastCompletedId = latestCompleted?.id
+                completedReady = true
+            }
+            return@LaunchedEffect
+        }
+        val id = latestCompleted?.id ?: return@LaunchedEffect
+        if (id != lastCompletedId) {
+            lastCompletedId = id
+            haptics.celebrate()
+        }
+    }
     val context = LocalContext.current
     var showCancelConfirm by remember { mutableStateOf(false) }
     var showNotificationExplanation by remember { mutableStateOf(false) }
@@ -172,13 +202,13 @@ fun FocusScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Focus",
+                        text = stringResource(R.string.home_calendar_focus),
                         fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Use your time on purpose.",
+                        text = stringResource(R.string.focus_use_your_time_on_purpose),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -216,7 +246,7 @@ fun FocusScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                     TextButton(onClick = viewModel::clearError) {
-                                        Text("Close")
+                                        Text(stringResource(R.string.streaks_close))
                                     }
                                 }
                             }
@@ -235,7 +265,7 @@ fun FocusScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        text = "Exact alarms are off. Focus phase alerts can ring late.",
+                                        text = stringResource(R.string.focus_exact_alarms_are_off_focus_phase_alerts_can),
                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                                         fontSize = 13.sp,
                                     )
@@ -249,7 +279,7 @@ fun FocusScreen(
                                                 runCatching { context.startActivity(intent) }
                                             },
                                         ) {
-                                            Text("Open alarm settings")
+                                            Text(stringResource(R.string.reminders_open_alarm_settings))
                                         }
                                     }
                                 }
@@ -318,7 +348,7 @@ fun FocusScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = "History",
+                                text = stringResource(R.string.streaks_history),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground,
@@ -329,7 +359,7 @@ fun FocusScreen(
                     if (state.historySessions.isEmpty()) {
                         item {
                             Text(
-                                text = "No focus sessions yet.",
+                                text = stringResource(R.string.focus_no_focus_sessions_yet),
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -347,8 +377,8 @@ fun FocusScreen(
     if (showCancelConfirm) {
         AlertDialog(
             onDismissRequest = { showCancelConfirm = false },
-            title = { Text("Cancel focus session?") },
-            text = { Text("The session will be saved as cancelled. Focus time so far stays in history.") },
+            title = { Text(stringResource(R.string.focus_cancel_focus_session)) },
+            text = { Text(stringResource(R.string.focus_the_session_will_be_saved_as_cancelled_focus)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -356,11 +386,11 @@ fun FocusScreen(
                         viewModel.cancelSession()
                     }
                 ) {
-                    Text("Cancel session")
+                    Text(stringResource(R.string.focus_cancel_session))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCancelConfirm = false }) { Text("Keep going") }
+                TextButton(onClick = { showCancelConfirm = false }) { Text(stringResource(R.string.focus_keep_going)) }
             },
         )
     }
@@ -368,12 +398,12 @@ fun FocusScreen(
     if (showSavePresetDialog) {
         AlertDialog(
             onDismissRequest = { showSavePresetDialog = false },
-            title = { Text("Save preset") },
+            title = { Text(stringResource(R.string.focus_save_preset)) },
             text = {
                 OutlinedTextField(
                     value = savePresetName,
                     onValueChange = { savePresetName = it },
-                    label = { Text("Preset name") },
+                    label = { Text(stringResource(R.string.focus_preset_name)) },
                     singleLine = true,
                 )
             },
@@ -385,11 +415,11 @@ fun FocusScreen(
                         showSavePresetDialog = false
                     }
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.streaks_save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSavePresetDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showSavePresetDialog = false }) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
@@ -401,11 +431,11 @@ fun FocusScreen(
                 showNotificationExplanation = false
                 viewModel.startSession()
             },
-            title = { Text("Allow focus notifications?") },
+            title = { Text(stringResource(R.string.focus_allow_focus_notifications)) },
             text = {
                 Text(
-                    "HabitWork shows the active timer and the completion alert in a notification. " +
-                        "Timers still work without this permission."
+                    stringResource(R.string.focus_habitwork_shows_the_active_timer_and_the_com) +
+                        stringResource(R.string.focus_timers_still_work_without_permission)
                 )
             },
             confirmButton = {
@@ -417,7 +447,7 @@ fun FocusScreen(
                         notificationPermissionLauncher.launch("android.permission.POST_NOTIFICATIONS")
                     }
                 ) {
-                    Text("Allow")
+                    Text(stringResource(R.string.streaks_allow))
                 }
             },
             dismissButton = {
@@ -428,7 +458,7 @@ fun FocusScreen(
                         viewModel.startSession()
                     }
                 ) {
-                    Text("Not now")
+                    Text(stringResource(R.string.streaks_not_now))
                 }
             },
         )
@@ -460,10 +490,38 @@ private fun ActiveSessionCard(
         formatClock(focusElapsed, roundUp = false)
     }
     val phase = phaseLabel(session)
-    val roundText = if (session.rounds > 1) "Round ${session.currentRound} of ${session.rounds}" else ""
+    val roundText = if (session.rounds > 1) {
+        stringResource(R.string.focus_round_of, session.currentRound, session.rounds)
+    } else {
+        ""
+    }
     val running = session.status == FocusSessionStatus.RUNNING
     val linkedTask = state.tasks.firstOrNull { it.id == session.linkedTaskId }
     val linkedHabit = state.habits.firstOrNull { it.id == session.linkedHabitId }
+    val reduceMotion = rememberReduceMotion()
+    val haptics = rememberAppHaptics()
+    val targetProgress = FocusProgress.phaseFraction(
+        session = session,
+        nowElapsedMillis = state.nowElapsedMillis,
+        bootCount = state.nowBootCount,
+    )
+    val ringProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = if (reduceMotion) snap() else tween(500, easing = LinearOutSlowInEasing),
+        label = "focusRingProgress",
+    )
+    val phaseColor by animateColorAsState(
+        targetValue = if (session.currentPhase == FocusPhase.FOCUS) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.tertiary,
+        animationSpec = if (reduceMotion) snap() else tween(Motion.NormalMillis),
+        label = "focusPhaseColor",
+    )
+    val remainingSeconds = remaining?.let { ((it + 999L) / 1000L).toInt() }
+    LaunchedEffect(remainingSeconds, running) {
+        if (running && remainingSeconds != null && remainingSeconds in 1..3) {
+            haptics.tick()
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -477,21 +535,33 @@ private fun ActiveSessionCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = session.kind.title,
+                text = focusKindLabel(session.kind),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+                color = phaseColor,
             )
-            Text(
-                text = timeText,
-                fontSize = 54.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Box(
+                modifier = Modifier.size(196.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    progress = { if (session.hasFixedPhaseDuration) ringProgress else 1f },
+                    modifier = Modifier.fillMaxSize(),
+                    color = phaseColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    strokeWidth = 10.dp,
+                )
+                Text(
+                    text = timeText,
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Text(
                 text = listOfNotNull(phase, roundText).filter { it.isNotBlank() }.joinToString(" · "),
                 fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = phaseColor,
             )
             if (session.pausedAfterReboot) {
                 Surface(
@@ -500,7 +570,7 @@ private fun ActiveSessionCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "Paused after phone reboot. Reboot time was not counted. Resume, skip or cancel this session.",
+                        text = stringResource(R.string.focus_paused_after_phone_reboot_reboot_time_was_no),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.padding(12.dp),
@@ -508,24 +578,28 @@ private fun ActiveSessionCard(
                 }
             } else if (!running) {
                 Text(
-                    text = "Paused. Resume to continue.",
+                    text = stringResource(R.string.focus_paused_resume_to_continue),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.tertiary,
                 )
             }
             if (session.interruptionCount > 0) {
                 Text(
-                    text = if (session.interruptionCount == 1) "1 pause" else "${session.interruptionCount} pauses",
+                    text = pluralStringResource(
+                        R.plurals.focus_pauses,
+                        session.interruptionCount,
+                        session.interruptionCount,
+                    ),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (linkedTask != null || linkedHabit != null) {
+                val linkedLabels = mutableListOf<String>()
+                linkedTask?.let { linkedLabels.add(stringResource(R.string.focus_task_link, it.title)) }
+                linkedHabit?.let { linkedLabels.add(stringResource(R.string.focus_habit_link, it.name)) }
                 Text(
-                    text = listOfNotNull(
-                        linkedTask?.let { "Task: ${it.title}" },
-                        linkedHabit?.let { "Habit: ${it.name}" },
-                    ).joinToString(" · "),
+                    text = linkedLabels.joinToString(" · "),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -538,7 +612,11 @@ private fun ActiveSessionCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DuolingoButton(
-                    text = if (running) "Pause" else "Resume",
+                    text = if (running) {
+                        stringResource(R.string.focus_pause)
+                    } else {
+                        stringResource(R.string.focus_resume)
+                    },
                     onClick = if (running) onPause else onResume,
                     leadingIcon = if (running) Icons.Default.Pause else Icons.Default.PlayArrow,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -548,7 +626,7 @@ private fun ActiveSessionCard(
                 )
                 if (session.kind == FocusSessionKind.STOPWATCH) {
                     DuolingoButton(
-                        text = "Complete",
+                        text = stringResource(R.string.focus_complete),
                         onClick = onComplete,
                         leadingIcon = Icons.Default.PlayArrow,
                         containerColor = MaterialTheme.colorScheme.secondary,
@@ -559,7 +637,7 @@ private fun ActiveSessionCard(
                     )
                 } else {
                     DuolingoButton(
-                        text = "Skip",
+                        text = stringResource(R.string.planner_skip),
                         onClick = onSkip,
                         leadingIcon = Icons.Default.SkipNext,
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -578,7 +656,7 @@ private fun ActiveSessionCard(
             ) {
                 if (session.kind != FocusSessionKind.STOPWATCH) {
                     DuolingoButton(
-                        text = "Complete now",
+                        text = stringResource(R.string.focus_complete_now),
                         onClick = onComplete,
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -591,7 +669,7 @@ private fun ActiveSessionCard(
                     Spacer(modifier = Modifier.weight(1.0f))
                 }
                 DuolingoButton(
-                    text = "Cancel",
+                    text = stringResource(R.string.streaks_cancel),
                     onClick = onCancel,
                     leadingIcon = Icons.Default.Delete,
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -629,13 +707,15 @@ private fun CompletionPromptCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Session complete",
+                text = stringResource(R.string.focus_session_complete),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+            val kindTitle = session?.let { focusKindLabel(it.kind) }
+                ?: stringResource(R.string.focus_default_kind)
             Text(
-                text = "${session?.kind?.title ?: "Focus"} finished. What do you want to do with the linked item?",
+                text = stringResource(R.string.focus_session_finished_prompt, kindTitle),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
@@ -646,7 +726,13 @@ private fun CompletionPromptCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    Text(if (done) "Task already done · Close" else "Mark task done: ${task?.title ?: "#$taskId"}")
+                    Text(
+                        if (done) {
+                            stringResource(R.string.focus_task_already_done)
+                        } else {
+                            stringResource(R.string.focus_mark_task_done, task?.title ?: "#$taskId")
+                        }
+                    )
                 }
             }
             if (habitId != null) {
@@ -655,14 +741,14 @@ private fun CompletionPromptCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    Text("Check in habit: ${habit?.name ?: "#$habitId"}")
+                    Text(stringResource(R.string.focus_check_in_habit, habit?.name ?: "#$habitId"))
                 }
             }
             TextButton(
                 onClick = { onDismissPrompt(sessionId) },
                 modifier = Modifier.align(Alignment.End),
             ) {
-                Text("Not now", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(stringResource(R.string.streaks_not_now), color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }
     }
@@ -694,13 +780,13 @@ private fun NewSessionCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "New session",
+                text = stringResource(R.string.focus_new_session),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Choose a preset",
+                text = stringResource(R.string.focus_choose_a_preset),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -718,7 +804,7 @@ private fun NewSessionCard(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
-                                        contentDescription = "Delete preset",
+                                        contentDescription = stringResource(R.string.focus_delete_preset),
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -731,7 +817,7 @@ private fun NewSessionCard(
                 onClick = onSavePreset,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Save current settings as preset")
+                Text(stringResource(R.string.focus_save_current_settings_as_preset))
             }
             if (selectedPreset != null) {
                 Text(
@@ -747,20 +833,20 @@ private fun NewSessionCard(
                         FocusNumberField(
                             value = state.focusText,
                             onValueChange = onFocusText,
-                            label = "Focus (min)",
+                            label = stringResource(R.string.focus_focus_min),
                             modifier = Modifier.weight(1f),
                         )
                         FocusNumberField(
                             value = state.breakText,
                             onValueChange = onBreakText,
-                            label = "Break (min)",
+                            label = stringResource(R.string.focus_break_min),
                             modifier = Modifier.weight(1f),
                         )
                     }
                     FocusNumberField(
                         value = state.roundsText,
                         onValueChange = onRoundsText,
-                        label = "Rounds",
+                        label = stringResource(R.string.focus_rounds),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -769,7 +855,7 @@ private fun NewSessionCard(
                     FocusNumberField(
                         value = state.focusText,
                         onValueChange = onFocusText,
-                        label = "Minutes",
+                        label = stringResource(R.string.focus_minutes),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -778,26 +864,26 @@ private fun NewSessionCard(
                         FocusNumberField(
                             value = state.focusText,
                             onValueChange = onFocusText,
-                            label = "Work (sec)",
+                            label = stringResource(R.string.focus_work_sec),
                             modifier = Modifier.weight(1f),
                         )
                         FocusNumberField(
                             value = state.breakText,
                             onValueChange = onBreakText,
-                            label = "Rest (sec)",
+                            label = stringResource(R.string.focus_rest_sec),
                             modifier = Modifier.weight(1f),
                         )
                     }
                     FocusNumberField(
                         value = state.roundsText,
                         onValueChange = onRoundsText,
-                        label = "Rounds",
+                        label = stringResource(R.string.focus_rounds),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 FocusSessionKind.STOPWATCH -> {
                     Text(
-                        text = "Stopwatch has no fixed time. Tap Complete to save the session.",
+                        text = stringResource(R.string.focus_stopwatch_has_no_fixed_time_tap_complete_to),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -805,7 +891,7 @@ private fun NewSessionCard(
             }
 
             FocusLinkDropdown(
-                label = "Linked task (optional)",
+                label = stringResource(R.string.focus_linked_task_optional),
                 selectedId = state.selectedTaskId,
                 options = listOf<Pair<Long, String>>().plus(state.tasks.map { it.id to it.title }),
                 onSelect = onSelectTask,
@@ -813,14 +899,14 @@ private fun NewSessionCard(
 
             if (state.selectedKind == FocusSessionKind.HABIT) {
                 FocusLinkDropdown(
-                    label = "Linked habit (optional)",
+                    label = stringResource(R.string.planner_linked_habit_optional),
                     selectedId = state.selectedHabitId,
                     options = state.habits.map { it.id to it.name },
                     onSelect = onSelectHabit,
                 )
                 if (state.habits.isEmpty()) {
                     Text(
-                        text = "Add a routine habit first to link one.",
+                        text = stringResource(R.string.focus_add_a_routine_habit_first_to_link_one),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -828,7 +914,7 @@ private fun NewSessionCard(
             }
 
             DuolingoButton(
-                text = "Start focus",
+                text = stringResource(R.string.focus_start_focus),
                 onClick = onStart,
                 leadingIcon = Icons.Default.PlayArrow,
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -866,7 +952,8 @@ private fun FocusLinkDropdown(
     onSelect: (Long?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val selectedTitle = options.firstOrNull { it.first == selectedId }?.second ?: "None"
+    val selectedTitle = options.firstOrNull { it.first == selectedId }?.second
+        ?: stringResource(R.string.planner_none)
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = !expanded },
@@ -886,7 +973,7 @@ private fun FocusLinkDropdown(
             onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text("None") },
+                text = { Text(stringResource(R.string.planner_none)) },
                 onClick = {
                     onSelect(null)
                     expanded = false
@@ -927,23 +1014,23 @@ private fun StatisticsCard(statistics: FocusStatistics) {
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = "Statistics",
+                    text = stringResource(R.string.focus_statistics),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Today", formatDuration(statistics.todayFocusMillis), Modifier.weight(1f))
-                StatTile("This week", formatDuration(statistics.weekFocusMillis), Modifier.weight(1f))
+                StatTile(stringResource(R.string.focus_stat_today), formatDuration(statistics.todayFocusMillis), Modifier.weight(1f))
+                StatTile(stringResource(R.string.focus_stat_this_week), formatDuration(statistics.weekFocusMillis), Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Sessions", statistics.completedSessions.toString(), Modifier.weight(1f))
-                StatTile("Average", formatDuration(statistics.averageFocusMillis), Modifier.weight(1f))
+                StatTile(stringResource(R.string.focus_stat_sessions), statistics.completedSessions.toString(), Modifier.weight(1f))
+                StatTile(stringResource(R.string.focus_stat_average), formatDuration(statistics.averageFocusMillis), Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Total focus", formatDuration(statistics.totalFocusMillis), Modifier.weight(1f))
-                StatTile("Interruptions", statistics.totalInterruptions.toString(), Modifier.weight(1f))
+                StatTile(stringResource(R.string.focus_stat_total), formatDuration(statistics.totalFocusMillis), Modifier.weight(1f))
+                StatTile(stringResource(R.string.focus_stat_interruptions), statistics.totalInterruptions.toString(), Modifier.weight(1f))
             }
         }
     }
@@ -978,7 +1065,11 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun HistoryCard(session: FocusSession) {
     val completed = session.status == FocusSessionStatus.COMPLETED
-    val statusText = if (completed) "Completed" else "Cancelled"
+    val statusText = if (completed) {
+        stringResource(R.string.streaks_completed)
+    } else {
+        stringResource(R.string.focus_cancelled)
+    }
     val statusColor = if (completed) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
     val ended = session.endedAtEpochMillis ?: session.startedAtEpochMillis
     val timeText = runCatching {
@@ -998,19 +1089,28 @@ private fun HistoryCard(session: FocusSession) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = session.kind.title,
+                    text = focusKindLabel(session.kind),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "$statusText · ${formatDuration(session.focusElapsedMillis)} · $timeText",
+                    text = stringResource(
+                        R.string.focus_history_line,
+                        statusText,
+                        formatDuration(session.focusElapsedMillis),
+                        timeText,
+                    ),
                     fontSize = 12.sp,
                     color = statusColor,
                 )
                 if (session.interruptionCount > 0) {
                     Text(
-                        text = if (session.interruptionCount == 1) "1 interruption" else "${session.interruptionCount} interruptions",
+                        text = pluralStringResource(
+                            R.plurals.focus_interruptions,
+                            session.interruptionCount,
+                            session.interruptionCount,
+                        ),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1032,12 +1132,30 @@ private fun HistoryCard(session: FocusSession) {
     }
 }
 
+@Composable
+private fun focusKindLabel(kind: FocusSessionKind): String = when (kind) {
+    FocusSessionKind.POMODORO -> stringResource(R.string.focus_kind_pomodoro)
+    FocusSessionKind.COUNTDOWN -> stringResource(R.string.focus_kind_countdown)
+    FocusSessionKind.STOPWATCH -> stringResource(R.string.focus_kind_stopwatch)
+    FocusSessionKind.INTERVAL -> stringResource(R.string.focus_kind_interval)
+    FocusSessionKind.HABIT -> stringResource(R.string.focus_kind_habit)
+}
+
+@Composable
 private fun phaseLabel(session: FocusSession): String = when (session.kind) {
-    FocusSessionKind.POMODORO -> if (session.currentPhase == FocusPhase.FOCUS) "Focus" else "Break"
-    FocusSessionKind.INTERVAL -> if (session.currentPhase == FocusPhase.FOCUS) "Work" else "Rest"
-    FocusSessionKind.COUNTDOWN -> "Countdown"
-    FocusSessionKind.STOPWATCH -> "Counting up"
-    FocusSessionKind.HABIT -> "Habit timer"
+    FocusSessionKind.POMODORO -> if (session.currentPhase == FocusPhase.FOCUS) {
+        stringResource(R.string.focus_phase_focus)
+    } else {
+        stringResource(R.string.focus_phase_break)
+    }
+    FocusSessionKind.INTERVAL -> if (session.currentPhase == FocusPhase.FOCUS) {
+        stringResource(R.string.focus_phase_work)
+    } else {
+        stringResource(R.string.focus_phase_rest)
+    }
+    FocusSessionKind.COUNTDOWN -> stringResource(R.string.focus_kind_countdown)
+    FocusSessionKind.STOPWATCH -> stringResource(R.string.focus_counting_up)
+    FocusSessionKind.HABIT -> stringResource(R.string.focus_kind_habit)
 }
 
 private fun formatClock(millis: Long, roundUp: Boolean): String {
@@ -1062,17 +1180,26 @@ private fun canScheduleExactAlarmsFocus(context: Context): Boolean {
     return manager.canScheduleExactAlarms()
 }
 
+@Composable
 private fun formatDuration(millis: Long): String {
     val totalMinutes = millis.coerceAtLeast(0L) / 60_000L
     if (totalMinutes < 1L) {
         val seconds = millis.coerceAtLeast(0L) / 1000L
-        return if (seconds == 0L) "0 min" else "${seconds}s"
+        return if (seconds == 0L) {
+            stringResource(R.string.focus_duration_zero)
+        } else {
+            stringResource(R.string.focus_duration_seconds, seconds)
+        }
     }
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L
     return if (hours > 0L) {
-        if (minutes == 0L) "${hours}h" else "${hours}h ${minutes}m"
+        if (minutes == 0L) {
+            stringResource(R.string.focus_duration_hours, hours)
+        } else {
+            stringResource(R.string.focus_duration_hours_minutes, hours, minutes)
+        }
     } else {
-        if (totalMinutes == 1L) "1 min" else "$totalMinutes min"
+        pluralStringResource(R.plurals.focus_duration_minutes, totalMinutes.toInt(), totalMinutes)
     }
 }

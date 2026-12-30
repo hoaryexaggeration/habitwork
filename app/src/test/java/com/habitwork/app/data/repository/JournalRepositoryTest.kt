@@ -4,8 +4,12 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.habitwork.app.TestApplication
+import com.habitwork.app.TestJournalCipher
 import com.habitwork.app.core.time.FixedTimeProvider
 import com.habitwork.app.data.db.AppDatabase
+import com.habitwork.app.data.db.JournalEntryEntity
+import com.habitwork.app.domain.journal.JournalCipherFormat
+import com.habitwork.app.domain.journal.JournalPrivacy
 import com.habitwork.app.domain.journal.DefaultReviewTemplates
 import com.habitwork.app.domain.journal.FakeJournalSettingsRepository
 import com.habitwork.app.domain.journal.JournalEntry
@@ -15,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,6 +39,7 @@ class JournalRepositoryTest {
     private lateinit var db: AppDatabase
     private lateinit var settings: FakeJournalSettingsRepository
     private lateinit var repository: JournalRepository
+    private val cipher = TestJournalCipher.create()
 
     @Before
     fun setUp() {
@@ -46,6 +52,7 @@ class JournalRepositoryTest {
             db = db,
             settings = settings,
             timeProvider = FixedTimeProvider(Instant.parse("2026-06-10T09:00:00Z"), ZoneId.of("UTC")),
+            cipher = cipher,
         )
     }
 
@@ -117,6 +124,70 @@ class JournalRepositoryTest {
         assertEquals(1, repository.searchEntries("done", limit = 1).size)
         assertTrue(repository.searchEntries("   ").isEmpty())
         assertTrue(repository.searchEntries("missing").isEmpty())
+    }
+
+    @Test
+    fun writesEncryptedTitleAndBodyAndReadsPlainText() = runBlocking {
+        val id = repository.insertEntry(entry(title = "Private title", body = "Private body"))
+
+        val raw = db.journalDao().byId(id)!!
+        assertTrue(JournalCipherFormat.isEncrypted(raw.title))
+        assertTrue(JournalCipherFormat.isEncrypted(raw.body))
+        assertFalse(raw.title.contains("Private"))
+        assertFalse(raw.body.contains("Private"))
+
+        val stored = repository.getEntry(id)!!
+        assertEquals("Private title", stored.title)
+        assertEquals("Private body", stored.body)
+        assertEquals(1, repository.getAllEntriesSnapshot().size)
+        assertEquals(1, repository.observeAllEntries().first().size)
+
+        repository.updateEntry(stored.copy(title = "New title", body = "New body"))
+        val updatedRaw = db.journalDao().byId(id)!!
+        assertTrue(JournalCipherFormat.isEncrypted(updatedRaw.title))
+        assertFalse(updatedRaw.body.contains("New body"))
+        assertEquals("New body", repository.getEntry(id)!!.body)
+    }
+
+    @Test
+    fun readsOldPlainTextRowsAndSearchFindsThem() = runBlocking {
+        val id = db.journalDao().insert(
+            JournalEntryEntity(
+                dayKey = "2026-06-10",
+                title = "Legacy title",
+                body = "Legacy plain body",
+                createdAtEpochMillis = 1000L,
+                updatedAtEpochMillis = 1000L,
+                timezoneId = "UTC",
+            )
+        )
+        val stored = repository.getEntry(id)!!
+        assertEquals("Legacy title", stored.title)
+        assertEquals("Legacy plain body", stored.body)
+        assertEquals(listOf(id), repository.searchEntries("plain body").map { it.id })
+
+        repository.updateEntry(stored.copy(body = "Changed body"))
+        val raw = db.journalDao().byId(id)!!
+        assertTrue(JournalCipherFormat.isEncrypted(raw.title))
+        assertTrue(JournalCipherFormat.isEncrypted(raw.body))
+    }
+
+    @Test
+    fun damagedCiphertextShowsNoteInsteadOfFailingReads() = runBlocking {
+        val id = db.journalDao().insert(
+            JournalEntryEntity(
+                dayKey = "2026-06-10",
+                title = "${JournalCipherFormat.PREFIX}not-base64",
+                body = "${JournalCipherFormat.PREFIX}not-base64",
+                createdAtEpochMillis = 1000L,
+                updatedAtEpochMillis = 1000L,
+                timezoneId = "UTC",
+            )
+        )
+        val stored = repository.getEntry(id)!!
+        assertEquals("", stored.title)
+        assertEquals(JournalPrivacy.UNDECRYPTABLE_NOTE, stored.body)
+        assertEquals(1, repository.getAllEntriesSnapshot().size)
     }
 
     @Test

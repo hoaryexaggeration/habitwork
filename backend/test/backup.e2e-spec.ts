@@ -16,6 +16,7 @@ function snapshot(options: {
   omitTable?: string;
   extraTable?: boolean;
   journalText?: string;
+  tombstones?: unknown;
 } = {}): string {
   const tables: Record<string, unknown> = {};
   for (const name of BACKUP_TABLES) {
@@ -32,6 +33,7 @@ function snapshot(options: {
     createdAt: '2026-12-23T12:00:00.000Z',
   };
   if (options.appVersion !== null) root.appVersion = options.appVersion ?? '1.0.1';
+  if (options.tombstones !== undefined) root.tombstones = options.tombstones;
   root.tables = tables;
   return JSON.stringify(root);
 }
@@ -52,6 +54,7 @@ async function upload(
   raw: string,
   baseRevision: number | string | undefined,
   deviceLabel?: string,
+  idempotencyKey?: string,
 ) {
   let req = request(app.getHttpServer())
     .put('/api/v1/backup')
@@ -59,6 +62,7 @@ async function upload(
     .set('Content-Type', 'application/json');
   if (baseRevision !== undefined) req = req.set('X-Backup-Base-Revision', String(baseRevision));
   if (deviceLabel !== undefined) req = req.set('X-Device-Label', deviceLabel);
+  if (idempotencyKey !== undefined) req = req.set('X-Idempotency-Key', idempotencyKey);
   return req.send(raw);
 }
 
@@ -160,6 +164,88 @@ describe('Cloud backup', () => {
       .expect(200);
     expect(download2.body.equals(Buffer.from(secondRaw, 'utf8'))).toBe(true);
     expect(download2.headers['x-backup-sha256']).toBe(sha256(secondRaw));
+  });
+
+  it('deduplicates idempotent retries and rejects a key reused with different bytes', async () => {
+    const alice = await register(app);
+    const firstRaw = snapshot({ journalText: 'Idempotent entry' });
+    const first = await upload(app, alice, firstRaw, 0, 'Pixel 9', 'retry-key-1');
+    expect(first.status).toBe(200);
+    expect(first.body.revision).toBe(1);
+
+    // Lost-response retry: same key and same bytes, even with a stale base revision, returns current metadata.
+    const retry = await upload(app, alice, firstRaw, 0, 'Pixel 9', 'retry-key-1');
+    expect(retry.status).toBe(200);
+    expect(retry.body.revision).toBe(1);
+    expect(retry.body.sizeBytes).toBe(Buffer.byteLength(firstRaw));
+
+    // Same key with different bytes is an idempotency conflict, not a silent overwrite.
+    const different = await upload(app, alice, snapshot({ journalText: 'Different' }), 1, 'Pixel 9', 'retry-key-1');
+    expect(different.status).toBe(409);
+    expect(different.body.error.code).toBe('BACKUP_IDEMPOTENCY_CONFLICT');
+
+    // A new key still needs the current base revision.
+    const stale = await upload(app, alice, snapshot({ journalText: 'Next' }), 0, 'Pixel 9', 'retry-key-2');
+    expect(stale.status).toBe(409);
+    expect(stale.body.error.code).toBe('BACKUP_CHANGED');
+    const next = await upload(app, alice, snapshot({ journalText: 'Next' }), 1, 'Pixel 9', 'retry-key-2');
+    expect(next.status).toBe(200);
+    expect(next.body.revision).toBe(2);
+
+    // A request without the header keeps Phase 09 behavior.
+    const noHeader = await upload(app, alice, snapshot({ journalText: 'No header' }), 2);
+    expect(noHeader.status).toBe(200);
+    expect(noHeader.body.revision).toBe(3);
+    const oldKeyNow = await upload(app, alice, firstRaw, 0, 'Pixel 9', 'retry-key-1');
+    expect(oldKeyNow.status).toBe(409);
+    expect(oldKeyNow.body.error.code).toBe('BACKUP_CHANGED');
+  });
+
+  it('accepts tombstones and focus presets and rejects bad tombstone shapes', async () => {
+    const alice = await register(app);
+    const withPresets = snapshot({
+      tables: {
+        focus_presets: [
+          {
+            id: 1,
+            title: 'Deep work',
+            kind: 'POMODORO',
+            focusSeconds: 1500,
+            breakSeconds: 300,
+            rounds: 4,
+            createdAtEpochMillis: 1,
+          },
+        ],
+      },
+      tombstones: [
+        { tableName: 'habits', rowKey: '12', deletedAtEpochMillis: 1790000000000 },
+        { tableName: 'habit_recurrences', rowKey: '3', deletedAtEpochMillis: 0 },
+      ],
+    });
+    const ok = await upload(app, alice, withPresets, 0);
+    expect(ok.status).toBe(200);
+    expect(ok.body.revision).toBe(1);
+
+    const base = snapshot({ tables: { focus_presets: [] } });
+    expect((await upload(app, alice, base, 1)).status).toBe(200);
+
+    const notArray = snapshot({ tombstones: {} });
+    const badArray = await upload(app, alice, notArray, 2);
+    expect(badArray.status).toBe(422);
+    expect(badArray.body.error.code).toBe('BACKUP_INVALID');
+
+    const badItem = snapshot({ tombstones: [{ tableName: 'habits', rowKey: '1' }] });
+    expect((await upload(app, alice, badItem, 2)).status).toBe(422);
+
+    const unknownTable = snapshot({
+      tombstones: [{ tableName: 'unknown_table', rowKey: '1', deletedAtEpochMillis: 1 }],
+    });
+    expect((await upload(app, alice, unknownTable, 2)).status).toBe(422);
+
+    const negativeTime = snapshot({
+      tombstones: [{ tableName: 'habits', rowKey: '1', deletedAtEpochMillis: -1 }],
+    });
+    expect((await upload(app, alice, negativeTime, 2)).status).toBe(422);
   });
 
   it('validates base revision header, JSON, schema version and table whitelist', async () => {

@@ -59,7 +59,7 @@ class CalendarReminderReceiver : BroadcastReceiver() {
                 }
                 val notification = NotificationCompat.Builder(context, ReminderNotifications.CHANNEL_REMINDERS)
                     .setSmallIcon(R.drawable.ic_stat_habitwork)
-                    .setContentTitle("Event reminder")
+                    .setContentTitle(context.getString(R.string.calendar_reminder_title))
                     .setContentText(content)
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)

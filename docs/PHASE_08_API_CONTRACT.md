@@ -161,3 +161,13 @@ Every error response uses the same body:
   rate limit, authorization failures.
 - Android unit tests: DTO JSON mapping, error mapping, one-time token refresh
   on 401, offline failure, no network call when signed out.
+
+## Phase 10 backup extension (2026-12-24)
+See `docs/PHASE_10_API_CONTRACT.md` for full details. The backup endpoints now accept:
+- Optional `X-Idempotency-Key` header. Same key with same bytes returns the current
+  revision. Same key with different bytes returns `409 BACKUP_IDEMPOTENCY_CONFLICT`.
+- Optional `tombstones` array, validated for known table name, row key and
+  deletion time.
+- Optional `focus_presets` table. Old snapshots without `focus_presets` or
+  `tombstones` remain valid; unknown table names are rejected.
+Backend migration `20261224000000_sync` is additive and keeps existing snapshots.

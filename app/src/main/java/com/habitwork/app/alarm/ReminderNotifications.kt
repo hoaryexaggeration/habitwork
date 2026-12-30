@@ -23,10 +23,10 @@ object ReminderNotifications {
 
         val urgent = NotificationChannel(
             CHANNEL_URGENT,
-            "Habit alarms (silent channel)",
+            context.getString(R.string.reminder_channel_alarms_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Urgent habit alarms. The alarm service plays the sound and vibration."
+            description = context.getString(R.string.reminder_channel_alarms_desc)
             setSound(null, null)
             enableVibration(false)
         }
@@ -34,20 +34,20 @@ object ReminderNotifications {
 
         val reminders = NotificationChannel(
             CHANNEL_REMINDERS,
-            "Habit reminders",
+            context.getString(R.string.reminder_channel_reminders_name),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Normal informational habit reminders"
+            description = context.getString(R.string.reminder_channel_reminders_desc)
             enableVibration(true)
         }
         manager.createNotificationChannel(reminders)
 
         val silent = NotificationChannel(
             CHANNEL_REMINDERS_SILENT,
-            "Silent habit reminders",
+            context.getString(R.string.reminder_channel_silent_name),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Informational reminders during quiet hours"
+            description = context.getString(R.string.reminder_channel_silent_desc)
             setSound(null, null)
             enableVibration(false)
         }
@@ -87,10 +87,10 @@ object ReminderNotifications {
         val contentIntent = alarmPendingIntent(context, reminderId, habitName)
         val builder = NotificationCompat.Builder(context, CHANNEL_URGENT)
             .setSmallIcon(R.drawable.ic_stat_habitwork)
-            .setContentTitle("Habit alarm")
+            .setContentTitle(context.getString(R.string.reminder_alarm_title))
             .setContentText(
-                if (soundFallbackUsed) "Sound missing. Default alarm plays for: $habitName"
-                else "Time for: $habitName"
+                if (soundFallbackUsed) context.getString(R.string.reminder_alarm_sound_fallback, habitName)
+                else context.getString(R.string.reminder_time_for, habitName)
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -114,8 +114,8 @@ object ReminderNotifications {
         val channel = if (silent) CHANNEL_REMINDERS_SILENT else CHANNEL_REMINDERS
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_habitwork)
-            .setContentTitle("Habit reminder")
-            .setContentText("Time for: $habitName")
+            .setContentTitle(context.getString(R.string.reminder_info_title))
+            .setContentText(context.getString(R.string.reminder_time_for, habitName))
             .setPriority(
                 if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT
             )

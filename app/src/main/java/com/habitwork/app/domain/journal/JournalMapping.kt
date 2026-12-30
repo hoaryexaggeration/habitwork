@@ -3,21 +3,38 @@ package com.habitwork.app.domain.journal
 import com.habitwork.app.data.db.JournalEntryEntity
 import com.habitwork.app.data.db.ReviewTemplateEntity
 
-fun JournalEntryEntity.toDomain(): JournalEntry = JournalEntry(
-    id = id,
-    dayKey = dayKey,
-    title = title,
-    body = body,
-    createdAtEpochMillis = createdAtEpochMillis,
-    updatedAtEpochMillis = updatedAtEpochMillis,
-    timezoneId = timezoneId,
-)
+/**
+ * Decrypts title and body on read. Old plain text rows pass through unchanged.
+ * A row that cannot be decrypted shows an empty title and a clear note.
+ */
+fun JournalEntryEntity.toDomain(cipher: JournalCipher): JournalEntry {
+    val plainTitle = try {
+        cipher.decrypt(title)
+    } catch (_: JournalCipherException) {
+        ""
+    }
+    val plainBody = try {
+        cipher.decrypt(body)
+    } catch (_: JournalCipherException) {
+        JournalPrivacy.UNDECRYPTABLE_NOTE
+    }
+    return JournalEntry(
+        id = id,
+        dayKey = dayKey,
+        title = plainTitle,
+        body = plainBody,
+        createdAtEpochMillis = createdAtEpochMillis,
+        updatedAtEpochMillis = updatedAtEpochMillis,
+        timezoneId = timezoneId,
+    )
+}
 
-fun JournalEntry.toEntity(): JournalEntryEntity = JournalEntryEntity(
+/** Encrypts title and body before a row is written to the database. */
+fun JournalEntry.toEntity(cipher: JournalCipher): JournalEntryEntity = JournalEntryEntity(
     id = id,
     dayKey = dayKey,
-    title = title,
-    body = body,
+    title = cipher.encrypt(title),
+    body = cipher.encrypt(body),
     createdAtEpochMillis = createdAtEpochMillis,
     updatedAtEpochMillis = updatedAtEpochMillis,
     timezoneId = timezoneId,

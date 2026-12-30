@@ -4,10 +4,12 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/http-exception.filter';
 import { validationPipe } from './main';
 import { isBackupUpload, rawBackupBody } from './common/raw-backup';
+import { applySecurity } from './common/security';
 
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication({ bodyParser: false });
+  applySecurity(app);
   const express = require('express');
   app.use((req: any, _res: any, next: any) => {
     if (isBackupUpload(req)) {

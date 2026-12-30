@@ -50,7 +50,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                 )
                 val notification = NotificationCompat.Builder(context, ReminderNotifications.CHANNEL_REMINDERS)
                     .setSmallIcon(R.drawable.ic_stat_habitwork)
-                    .setContentTitle("Task reminder")
+                    .setContentTitle(context.getString(R.string.task_reminder_title))
                     .setContentText(task.title)
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)

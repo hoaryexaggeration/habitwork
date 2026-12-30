@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.habitwork.app.TestApplication
+import com.habitwork.app.TestJournalCipher
 import com.habitwork.app.core.time.FixedTimeProvider
 import com.habitwork.app.data.db.AppDatabase
 import com.habitwork.app.data.db.ReviewItemEntity
@@ -45,7 +46,7 @@ class JournalUseCasesTest {
             .build()
         settings = FakeJournalSettingsRepository()
         time = FixedTimeProvider(Instant.parse("2026-06-10T09:00:00Z"), ZoneId.of("UTC"))
-        journalRepository = RoomJournalRepository(db, settings, time)
+        journalRepository = RoomJournalRepository(db, settings, time, TestJournalCipher.create())
         reviewRepository = RoomReviewRepository(db)
     }
 
@@ -121,6 +122,19 @@ class JournalUseCasesTest {
         assertEquals(null, journalRepository.getEntry(id))
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { DeleteJournalEntryUseCase(journalRepository)(0L) }
+        }
+    }
+
+    @Test
+    fun restoreEntryPutsBackSameIdAndTimestamps(): Unit = runBlocking {
+        val id = AddJournalEntryUseCase(journalRepository, time)("2026-06-10", "First", "Body")
+        val original = journalRepository.getEntry(id)!!
+        DeleteJournalEntryUseCase(journalRepository)(id)
+        val restoredId = RestoreJournalEntryUseCase(journalRepository)(original)
+        assertEquals(id, restoredId)
+        assertEquals(original, journalRepository.getEntry(id))
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { RestoreJournalEntryUseCase(journalRepository)(original.copy(id = 0)) }
         }
     }
 

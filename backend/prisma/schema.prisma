@@ -92,6 +92,7 @@ model User {
   nudgesSent             Nudge[]           @relation("NudgeFrom")
   nudgesGot              Nudge[]           @relation("NudgeTo")
   backupSnapshot         BackupSnapshot?
+  passwordResetCodes     PasswordResetCode[]
 
   @@map("users")
 }
@@ -110,6 +111,21 @@ model UserSession {
 
   @@index([userId])
   @@map("user_sessions")
+}
+
+model PasswordResetCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_reset_codes")
 }
 
 model UserPrivacy {
@@ -318,6 +334,8 @@ model BackupSnapshot {
   payloadSha256 String   @map("payload_sha256")
   sizeBytes     Int      @map("size_bytes")
   deviceLabel   String?  @map("device_label")
+  lastIdempotencyKey String? @map("last_idempotency_key")
+  lastIdempotencySha256 String? @map("last_idempotency_sha256")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 

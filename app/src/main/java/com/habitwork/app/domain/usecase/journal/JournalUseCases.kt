@@ -78,6 +78,19 @@ class DeleteJournalEntryUseCase(
     }
 }
 
+/**
+ * Puts a just-deleted entry back with its old id and timestamps (Undo).
+ * Insert uses REPLACE, so this is safe if the id was reused.
+ */
+class RestoreJournalEntryUseCase(
+    private val repository: JournalRepository,
+) {
+    suspend operator fun invoke(entry: JournalEntry): Long {
+        require(entry.id > 0) { "Journal id must be positive" }
+        return repository.insertEntry(entry)
+    }
+}
+
 class SaveReviewTemplateUseCase(
     private val repository: JournalRepository,
     private val timeProvider: TimeProvider,

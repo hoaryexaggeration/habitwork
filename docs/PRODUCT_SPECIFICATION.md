@@ -25,7 +25,7 @@ HabitWork is a local-first Android personal development and productivity applica
 - Completion history, notes/evidence, missed days, relapse events and optional recovery notes.
 - Current and longest streak, completion rate and milestones.
 - Optional reminders, multiple reminder times, sound/vibration preferences and quiet hours.
-- Explicit habit privacy: private by default; shareable only by user choice.
+- Explicit habit privacy: private by default. No habit sharing feature exists, so habits, names, streaks and history stay private on this phone. The only choices that send habit names or history off the phone are the opt-in cloud backup and the local backup file export, both started by the user. Revisit a share or privacy field only if sharing is approved later.
 
 ### Tasks
 - Lists/projects, priorities, subtasks, tags, notes, due date/time, start date, recurrence and reminders.
@@ -65,8 +65,11 @@ HabitWork is a local-first Android personal development and productivity applica
 ### Account and synchronization
 - Optional sign-in for social functions and cross-device sync.
 - Local app remains functional when signed out/offline.
-- Explicit opt-in for backup/sync categories; user can inspect, export and delete account data.
-- Sync retries safely and resolves conflicts predictably.
+- Cloud backup is one opt-in switch per account and is off by default. One consent covers all progress: habits and routines, tasks and lists, journal entries, day reviews, calendar events, focus history and saved focus presets. It includes journal text and habit names. Local Allies contacts, reminder snooze state and active focus timers are not uploaded.
+- Sync uses one snapshot per account (no per-row merge). A fresh phone can restore the full snapshot and keeps its local Allies contacts. Automatic uploads use a durable outbox, retry with backoff, idempotency keys and server revisions. Deletions use tombstones.
+- Conflict handling is explicit: when both phones changed data, upload stops and the user chooses to restore the cloud copy or overwrite it. There is no silent overwrite.
+- Local backup file export and import work without an account (system file picker, no storage permission). The file is not encrypted.
+- The user can inspect backup state, export data, and delete the cloud copy or account data. Sync retries safely and resolves conflicts predictably.
 
 ## Navigation proposal
 Five primary destinations: Home, Habits, Plan, Focus, Social. Review, Journal, Analytics, Achievements, Notifications and Settings can be reached from Home/profile or contextual destinations. Validate this with prototypes before implementation; do not replace current navigation until a complete migration plan is approved.

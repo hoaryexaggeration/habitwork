@@ -18,12 +18,16 @@ import com.habitwork.app.data.repository.HabitHistoryRepository as RoomHabitHist
 import com.habitwork.app.data.repository.HabitRepository as RoomHabitRepository
 import com.habitwork.app.data.repository.ReminderRepository as RoomReminderRepository
 import com.habitwork.app.data.repository.ReviewRepository as RoomReviewRepository
+import com.habitwork.app.data.repository.SharedPreferencesAppSettingsRepository
 import com.habitwork.app.data.repository.SharedPreferencesReminderSettingsRepository
 import com.habitwork.app.data.repository.TaskRepository as RoomTaskRepository
 import com.habitwork.app.data.repository.RoomCalendarRepository
 import com.habitwork.app.data.repository.RoomFocusPresetRepository
 import com.habitwork.app.data.repository.RoomFocusRepository
+import com.habitwork.app.data.repository.JournalEncryptionMigrator
+import com.habitwork.app.data.repository.NudgeNotificationStore
 import com.habitwork.app.data.repository.RoomJournalRepository
+import com.habitwork.app.data.security.KeystoreJournalCipher
 import com.habitwork.app.data.backup.BackupApi
 import com.habitwork.app.data.backup.BackupPayloadCodec
 import com.habitwork.app.data.backup.BackupPreferences
@@ -34,6 +38,7 @@ import com.habitwork.app.data.remote.RemoteSocialRepository
 import com.habitwork.app.data.remote.SocialApiClient
 import com.habitwork.app.data.remote.TokenStore
 import com.habitwork.app.data.repository.RemoteBackupRepository
+import com.habitwork.app.domain.repository.AppSettingsRepository
 import com.habitwork.app.domain.repository.BackupRepository
 import com.habitwork.app.data.repository.SharedPreferencesJournalSettingsRepository
 import com.habitwork.app.domain.repository.SocialRepository
@@ -48,18 +53,21 @@ import com.habitwork.app.domain.repository.FocusPresetRepository
 import com.habitwork.app.domain.repository.FocusRepository
 import com.habitwork.app.domain.repository.HabitHistoryRepository
 import com.habitwork.app.domain.repository.HabitRepository
+import com.habitwork.app.domain.journal.JournalCipher
 import com.habitwork.app.domain.repository.JournalRepository
 import com.habitwork.app.domain.repository.JournalSettingsRepository
 import com.habitwork.app.domain.repository.ReminderRepository
 import com.habitwork.app.domain.repository.ReviewRepository
 import com.habitwork.app.domain.repository.TaskRepository
 import com.habitwork.app.domain.usecase.habit.AddHabitUseCase
+import com.habitwork.app.domain.usecase.habit.ArchiveHabitUseCase
 import com.habitwork.app.domain.usecase.habit.CompleteHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.DeleteHabitUseCase
 import com.habitwork.app.domain.usecase.habit.FreezeHabitDayUseCase
 import com.habitwork.app.domain.usecase.habit.RefreshHabitStreakUseCase
 import com.habitwork.app.domain.usecase.habit.RelapseHabitUseCase
 import com.habitwork.app.domain.usecase.habit.RestartHabitUseCase
+import com.habitwork.app.domain.usecase.habit.RestoreHabitUseCase
 import com.habitwork.app.domain.usecase.habit.UndoHabitCompletionUseCase
 import com.habitwork.app.domain.usecase.habit.UndoHabitFreezeUseCase
 import com.habitwork.app.domain.usecase.habit.UpdateHabitScheduleUseCase
@@ -104,6 +112,7 @@ import com.habitwork.app.domain.usecase.journal.ApplyReviewTemplateUseCase
 import com.habitwork.app.domain.usecase.journal.DeleteJournalEntryUseCase
 import com.habitwork.app.domain.usecase.journal.DeleteReviewTemplateUseCase
 import com.habitwork.app.domain.usecase.journal.EnsureDefaultTemplatesUseCase
+import com.habitwork.app.domain.usecase.journal.RestoreJournalEntryUseCase
 import com.habitwork.app.domain.usecase.journal.SaveReviewTemplateUseCase
 import com.habitwork.app.domain.usecase.journal.SearchJournalHistoryUseCase
 import com.habitwork.app.domain.usecase.journal.UpdateJournalEntryUseCase
@@ -119,6 +128,7 @@ class AppContainer(
     val database: AppDatabase,
     val timeProvider: TimeProvider = AppClock.provider,
     elapsedRealtime: ElapsedRealtimeProvider = SystemElapsedRealtimeProvider(context.applicationContext),
+    journalCipher: JournalCipher = KeystoreJournalCipher(),
 ) {
     private val appContext = context.applicationContext
     val elapsedRealtimeProvider: ElapsedRealtimeProvider = elapsedRealtime
@@ -140,8 +150,12 @@ class AppContainer(
     val reviewRepository: ReviewRepository = RoomReviewRepository(database)
     val journalSettingsRepository: JournalSettingsRepository =
         SharedPreferencesJournalSettingsRepository(appContext)
+    val appSettingsRepository: AppSettingsRepository =
+        SharedPreferencesAppSettingsRepository(appContext)
     val journalRepository: JournalRepository =
-        RoomJournalRepository(database, journalSettingsRepository, timeProvider)
+        RoomJournalRepository(database, journalSettingsRepository, timeProvider, journalCipher)
+    val journalEncryptionMigrator: JournalEncryptionMigrator =
+        JournalEncryptionMigrator(database, journalCipher, journalSettingsRepository)
     val contactRepository: ContactRepository = RoomContactRepository(database)
 
     // Phase 08 remote social layer. No network call is made until the user
@@ -159,10 +173,11 @@ class AppContainer(
         tokenStore = socialTokenStore,
         baseUrl = BuildConfig.API_BASE_URL,
     )
+    val nudgeNotificationStore: NudgeNotificationStore = NudgeNotificationStore(appContext)
 
     // Phase 09 cloud backup. Off by default; no upload until the user opts in.
     val backupRepository: BackupRepository = RemoteBackupRepository(
-        dataSource = RoomBackupDataSource(database),
+        dataSource = RoomBackupDataSource(database, journalCipher),
         preferences = BackupPreferences(appContext),
         api = BackupApi(socialApiClient),
         tokenStore = socialTokenStore,
@@ -199,6 +214,8 @@ class AppContainer(
         timeProvider,
     )
     val deleteHabitUseCase = DeleteHabitUseCase(habitRepository, reminderRepository, reminderScheduler)
+    val archiveHabitUseCase = ArchiveHabitUseCase(habitRepository, reminderRepository, reminderScheduler, timeProvider)
+    val restoreHabitUseCase = RestoreHabitUseCase(habitRepository, reminderRepository, reminderScheduler)
     val relapseHabitUseCase = RelapseHabitUseCase(
         habitRepository,
         habitHistoryRepository,
@@ -341,6 +358,7 @@ class AppContainer(
     val addJournalEntryUseCase = AddJournalEntryUseCase(journalRepository, timeProvider)
     val updateJournalEntryUseCase = UpdateJournalEntryUseCase(journalRepository, timeProvider)
     val deleteJournalEntryUseCase = DeleteJournalEntryUseCase(journalRepository)
+    val restoreJournalEntryUseCase = RestoreJournalEntryUseCase(journalRepository)
     val saveReviewTemplateUseCase = SaveReviewTemplateUseCase(journalRepository, timeProvider)
     val deleteReviewTemplateUseCase = DeleteReviewTemplateUseCase(journalRepository)
     val applyReviewTemplateUseCase = ApplyReviewTemplateUseCase(reviewRepository, journalRepository)

@@ -27,5 +27,20 @@ export function rateLimits() {
   };
 }
 
+export function resendApiKey(): string | null {
+  const value = process.env.RESEND_API_KEY?.trim();
+  return value ? value : null;
+}
+
+export function resendFromEmail(): string | null {
+  const value = process.env.RESEND_FROM_EMAIL?.trim();
+  return value ? value : null;
+}
+
+export function resetCodeTtlMinutes(): number {
+  const value = Number(process.env.RESET_CODE_TTL_MINUTES);
+  return Number.isFinite(value) && value > 0 ? value : 30;
+}
+
 export const ACCESS_TOKEN_TTL = '15m';
 export const REFRESH_TOKEN_DAYS = 30;

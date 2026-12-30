@@ -1,5 +1,10 @@
 package com.habitwork.app.review.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +40,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -43,6 +49,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,8 +59,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -73,6 +83,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +97,10 @@ import com.habitwork.app.domain.journal.JournalEntry
 import com.habitwork.app.domain.journal.JournalPrivacy
 import com.habitwork.app.domain.journal.ReviewTemplate
 import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.components.SuccessFlashBadge
+import com.habitwork.app.ui.components.isSuccessFeedbackMessage
 import com.habitwork.app.ui.components.pressBounce
+import com.habitwork.app.ui.components.rememberAppHaptics
 import com.habitwork.app.ui.theme.HabitColors
 import com.habitwork.app.util.DateUtils
 import java.time.Instant
@@ -95,11 +109,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
 
-private val ReviewViolet = Color(0xFFA77BFF)
-private val ReviewPink = Color(0xFFFF5C8A)
-private val ReviewAmber = Color(0xFFFFB703)
-private val ReviewGreen = Color(0xFF22C55E)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,17 +120,65 @@ fun ReviewScreen(
     viewModel: ReviewViewModel = viewModel(factory = ReviewViewModel.Factory)
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = rememberAppHaptics()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showOverflow by remember { mutableStateOf(false) }
+    var showExportWarning by remember { mutableStateOf(false) }
+    var pendingExportBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val bytes = pendingExportBytes
+        pendingExportBytes = null
+        if (uri == null || bytes == null) {
+            viewModel.clearExportPayload()
+            return@rememberLauncherForActivityResult
+        }
+        val saved = runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                output.write(bytes)
+            } ?: throw IllegalStateException(context.getString(R.string.review_could_not_open_file))
+        }.isSuccess
+        viewModel.onExportResult(saved)
+    }
+
+    val exportPayload = state.exportPayload
+    LaunchedEffect(exportPayload) {
+        if (exportPayload == null) return@LaunchedEffect
+        pendingExportBytes = exportPayload.bytes
+        exportLauncher.launch(exportPayload.fileName)
+        viewModel.clearExportPayload()
+    }
     var showAddItemDialog by remember { mutableStateOf(false) }
     var showAddJournalDialog by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<JournalEntry?>(null) }
+    var journalPendingDelete by remember { mutableStateOf<JournalEntry?>(null) }
     var showTemplatesManager by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
+        if (isSuccessFeedbackMessage(message)) haptics.confirm()
         snackbarHostState.showSnackbar(message)
         viewModel.clearMessage()
+    }
+
+    val deletedEntryMessage = stringResource(R.string.review_journal_entry_deleted)
+    val undoLabel = stringResource(R.string.home_undo)
+    val deletedJournalEntry = state.deletedJournalEntry
+    LaunchedEffect(deletedJournalEntry?.id) {
+        if (deletedJournalEntry == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = deletedEntryMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoDeleteJournalEntry()
+        } else {
+            viewModel.dismissDeletedJournalEntry()
+        }
     }
 
     Box(
@@ -127,7 +187,7 @@ fun ReviewScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF2A1F3D),
+                        HabitTints.Aubergine,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -139,13 +199,13 @@ fun ReviewScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
-                    title = { Text("Day Review", fontWeight = FontWeight.ExtraBold) },
+                    title = { Text(stringResource(R.string.review_day_review), fontWeight = FontWeight.ExtraBold) },
                     navigationIcon = {
                         if (onBack != null) {
                             IconButton(onClick = onBack) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(R.string.streaks_back),
                                 )
                             }
                         }
@@ -167,18 +227,42 @@ fun ReviewScreen(
                         ) {
                             Icon(
                                 imageVector = if (showSearch) Icons.Default.Close else Icons.Default.Search,
-                                contentDescription = if (showSearch) "Close search" else "Search history",
+                                contentDescription = if (showSearch) {
+                stringResource(R.string.review_close_search)
+            } else {
+                stringResource(R.string.review_search_history)
+            },
                             )
                         }
                         IconButton(onClick = { showTemplatesManager = true }) {
                             Icon(
                                 imageVector = Icons.Default.List,
-                                contentDescription = "Review templates",
+                                contentDescription = stringResource(R.string.review_review_templates),
                             )
                         }
                         if (!state.isCompleted) {
                             TextButton(onClick = { viewModel.completeReview() }) {
-                                Text("Complete", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.focus_complete), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Box {
+                            IconButton(onClick = { showOverflow = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.planner_more_actions),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showOverflow,
+                                onDismissRequest = { showOverflow = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.review_export_journal)) },
+                                    onClick = {
+                                        showOverflow = false
+                                        showExportWarning = true
+                                    },
+                                )
                             }
                         }
                     },
@@ -208,13 +292,13 @@ fun ReviewScreen(
                             value = state.searchQuery,
                             onValueChange = viewModel::onSearchQueryChange,
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Search history") },
-                            placeholder = { Text("Journal text or review prompts") },
+                            label = { Text(stringResource(R.string.review_search_history)) },
+                            placeholder = { Text(stringResource(R.string.review_journal_text_or_review_prompts)) },
                             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (state.searchQuery.isNotEmpty()) {
                                     IconButton(onClick = viewModel::clearSearch) {
-                                        Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.review_clear_search))
                                     }
                                 }
                             },
@@ -225,7 +309,7 @@ fun ReviewScreen(
                     val results = state.searchResults
                     when {
                         state.searchQuery.isBlank() -> item {
-                            HintCard("Search your journal entries and review prompts by text. Results open the matching day.")
+                            HintCard(stringResource(R.string.review_search_hint))
                         }
                         state.isSearchLoading && results == null -> item {
                             Row(
@@ -239,7 +323,7 @@ fun ReviewScreen(
                         }
                         results == null -> Unit
                         results.isEmpty -> item {
-                            HintCard("No matches for \"${state.searchQuery.trim()}\".")
+                            HintCard(stringResource(R.string.review_no_matches, state.searchQuery.trim()))
                         }
                         else -> {
                             items(results.entries, key = { "search-journal-${it.id}" }) { entry ->
@@ -287,7 +371,7 @@ fun ReviewScreen(
                                 onToggleReveal = viewModel::toggleEntryRevealed,
                                 onAdd = { showAddJournalDialog = true },
                                 onEdit = { editingEntry = it },
-                                onDelete = { viewModel.deleteJournalEntry(it.id) },
+                                onDelete = { journalPendingDelete = it },
                             )
                         }
 
@@ -308,7 +392,7 @@ fun ReviewScreen(
 
                         item {
                             Text(
-                                text = "Review items",
+                                text = stringResource(R.string.review_review_items),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -336,26 +420,26 @@ fun ReviewScreen(
                                         Icon(
                                             imageVector = Icons.Default.Checklist,
                                             contentDescription = null,
-                                            tint = ReviewViolet,
+                                            tint = HabitAccents.Purple,
                                             modifier = Modifier.size(40.dp),
                                         )
                                         Text(
-                                            text = "No review items yet",
+                                            text = stringResource(R.string.review_no_review_items_yet),
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
-                                            text = "Apply a template or add your own prompt.",
+                                            text = stringResource(R.string.review_apply_a_template_or_add_your_own_prompt),
                                             fontSize = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                         )
                                         DuolingoButton(
-                                            text = "Add item",
+                                            text = stringResource(R.string.review_add_item),
                                             onClick = { showAddItemDialog = true },
                                             leadingIcon = Icons.Default.Add,
-                                            containerColor = ReviewViolet,
+                                            containerColor = HabitAccents.Purple,
                                         )
                                     }
                                 }
@@ -373,7 +457,7 @@ fun ReviewScreen(
                         if (!state.isCompleted) {
                             item {
                                 DuolingoButton(
-                                    text = "Add custom item",
+                                    text = stringResource(R.string.review_add_custom_item),
                                     onClick = { showAddItemDialog = true },
                                     leadingIcon = Icons.Default.Add,
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -390,9 +474,9 @@ fun ReviewScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(22.dp),
                                     colors = CardDefaults.cardColors(
-                                        containerColor = ReviewGreen.copy(alpha = 0.14f)
+                                        containerColor = HabitAccents.Green.copy(alpha = 0.14f)
                                     ),
-                                    border = BorderStroke(1.dp, ReviewGreen.copy(alpha = 0.45f)),
+                                    border = BorderStroke(1.dp, HabitAccents.Green.copy(alpha = 0.45f)),
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -404,17 +488,17 @@ fun ReviewScreen(
                                         Icon(
                                             imageVector = Icons.Default.CheckCircle,
                                             contentDescription = null,
-                                            tint = ReviewGreen,
+                                            tint = HabitAccents.Green,
                                             modifier = Modifier.size(42.dp),
                                         )
                                         Text(
-                                            text = "Review completed",
+                                            text = stringResource(R.string.review_review_completed),
                                             fontSize = 19.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = ReviewGreen,
+                                            color = HabitAccents.Green,
                                         )
                                         Text(
-                                            text = "Good work reflecting on this day.",
+                                            text = stringResource(R.string.review_good_work_reflecting_on_this_day),
                                             fontSize = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
@@ -427,6 +511,50 @@ fun ReviewScreen(
                 }
             }
         }
+        SuccessFlashBadge(
+            trigger = state.message?.takeIf { isSuccessFeedbackMessage(it) },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 84.dp),
+        )
+    }
+
+    val entryToDelete = journalPendingDelete
+    if (entryToDelete != null) {
+        JournalDeleteConfirmDialog(
+            entryTitle = entryToDelete.title,
+            onConfirm = {
+                viewModel.deleteJournalEntry(entryToDelete.id)
+                journalPendingDelete = null
+            },
+            onDismiss = { journalPendingDelete = null },
+        )
+    }
+
+    if (showExportWarning) {
+        AlertDialog(
+            onDismissRequest = { showExportWarning = false },
+            title = { Text(stringResource(R.string.review_export_journal_2)) },
+            text = {
+                Text(
+                    stringResource(R.string.review_the_export_file_is_not_encrypted_anyone_who) +
+                        stringResource(R.string.review_export_warning_tail)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExportWarning = false
+                        viewModel.prepareJournalExport()
+                    }
+                ) {
+                    Text(stringResource(R.string.review_export))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportWarning = false }) { Text(stringResource(R.string.streaks_cancel)) }
+            },
+        )
     }
 
     if (showAddItemDialog) {
@@ -438,7 +566,7 @@ fun ReviewScreen(
 
     if (showAddJournalDialog) {
         JournalEntryDialog(
-            dialogTitle = "New journal entry",
+            dialogTitle = stringResource(R.string.review_new_journal_entry),
             initialTitle = "",
             initialBody = "",
             onDismiss = { showAddJournalDialog = false },
@@ -451,7 +579,7 @@ fun ReviewScreen(
 
     editingEntry?.let { entry ->
         JournalEntryDialog(
-            dialogTitle = "Edit journal entry",
+            dialogTitle = stringResource(R.string.review_edit_journal_entry),
             initialTitle = entry.title,
             initialBody = entry.body,
             onDismiss = { editingEntry = null },
@@ -482,7 +610,7 @@ private fun DaySelector(
 ) {
     val isToday = selectedDay == today
     val label = if (isToday) {
-        "Today"
+        stringResource(R.string.home_today)
     } else {
         selectedDay.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()))
     }
@@ -501,7 +629,7 @@ private fun DaySelector(
             IconButton(onClick = onPrevious) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Previous day",
+                    contentDescription = stringResource(R.string.review_previous_day),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -525,13 +653,13 @@ private fun DaySelector(
             }
             if (!isToday) {
                 TextButton(onClick = onToday) {
-                    Text("Today", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.streaks_today), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
             IconButton(onClick = onNext, enabled = !isToday) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Next day",
+                    contentDescription = stringResource(R.string.review_next_day),
                     tint = if (isToday) {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
                     } else {
@@ -586,7 +714,7 @@ private fun JournalSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Journal",
+                    text = stringResource(R.string.review_journal),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -594,7 +722,7 @@ private fun JournalSection(
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = ReviewViolet.copy(alpha = 0.18f),
+                    color = HabitAccents.Purple.copy(alpha = 0.18f),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -604,14 +732,14 @@ private fun JournalSection(
                         Icon(
                             imageVector = Icons.Default.Lock,
                             contentDescription = null,
-                            tint = ReviewViolet,
+                            tint = HabitAccents.Purple,
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = "Private",
+                            text = stringResource(R.string.review_private),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = ReviewViolet,
+                            color = HabitAccents.Purple,
                         )
                     }
                 }
@@ -623,13 +751,13 @@ private fun JournalSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Hide journal previews",
+                        text = stringResource(R.string.review_hide_journal_previews),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Text stays hidden until you reveal it.",
+                        text = stringResource(R.string.review_text_stays_hidden_until_you_reveal_it),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -641,7 +769,7 @@ private fun JournalSection(
             }
 
             Text(
-                text = JournalPrivacy.PRIVATE_NOTE,
+                text = stringResource(R.string.review_private_note),
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -649,7 +777,7 @@ private fun JournalSection(
 
             if (entries.isEmpty()) {
                 Text(
-                    text = "No journal entries for this day yet.",
+                    text = stringResource(R.string.review_no_journal_entries_for_this_day_yet),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -669,10 +797,10 @@ private fun JournalSection(
             }
 
             DuolingoButton(
-                text = "Add journal entry",
+                text = stringResource(R.string.review_add_journal_entry),
                 onClick = onAdd,
                 leadingIcon = Icons.Default.Add,
-                containerColor = ReviewViolet,
+                containerColor = HabitAccents.Purple,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -700,7 +828,7 @@ private fun JournalEntryCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = entry.title.ifBlank { "Untitled entry" },
+                        text = entry.title.ifBlank { stringResource(R.string.review_untitled_entry) },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -716,21 +844,25 @@ private fun JournalEntryCard(
                 IconButton(onClick = onToggleReveal) {
                     Icon(
                         imageVector = if (hidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                        contentDescription = if (hidden) "Reveal journal entry" else "Hide journal entry",
-                        tint = ReviewViolet,
+                        contentDescription = if (hidden) {
+                        stringResource(R.string.review_reveal_entry)
+                    } else {
+                        stringResource(R.string.review_hide_entry)
+                    },
+                        tint = HabitAccents.Purple,
                     )
                 }
                 IconButton(onClick = onEdit) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit journal entry",
+                        contentDescription = stringResource(R.string.review_edit_journal_entry),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete journal entry",
+                        contentDescription = stringResource(R.string.review_delete_journal_entry_2),
                         tint = HabitColors.Error,
                     )
                 }
@@ -755,7 +887,7 @@ private fun JournalEntryCard(
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "Journal text hidden",
+                            text = stringResource(R.string.review_journal_text_hidden),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -788,14 +920,14 @@ private fun TemplateChipsRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Prompt templates",
+                text = stringResource(R.string.review_prompt_templates),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onManage) {
-                Text("Manage", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.review_manage), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         Row(
@@ -812,7 +944,7 @@ private fun TemplateChipsRow(
             }
             AssistChip(
                 onClick = onManage,
-                label = { Text("Edit templates", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                label = { Text(stringResource(R.string.review_edit_templates), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp)) },
             )
         }
@@ -846,10 +978,10 @@ private fun SearchJournalResultCard(
                     text = DateUtils.formatDayKey(entry.dayKey),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ReviewViolet,
+                    color = HabitAccents.Purple,
                 )
                 Text(
-                    text = entry.title.ifBlank { "Untitled entry" },
+                    text = entry.title.ifBlank { stringResource(R.string.review_untitled_entry) },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -857,7 +989,7 @@ private fun SearchJournalResultCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (hidden) "Journal text hidden" else entry.body,
+                    text = if (hidden) stringResource(R.string.review_journal_text_hidden) else entry.body,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -868,8 +1000,12 @@ private fun SearchJournalResultCard(
             IconButton(onClick = onToggleReveal) {
                 Icon(
                     imageVector = if (hidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                    contentDescription = if (hidden) "Reveal journal entry" else "Hide journal entry",
-                    tint = ReviewViolet,
+                    contentDescription = if (hidden) {
+                        stringResource(R.string.review_reveal_entry)
+                    } else {
+                        stringResource(R.string.review_hide_entry)
+                    },
+                    tint = HabitAccents.Purple,
                 )
             }
         }
@@ -900,7 +1036,7 @@ private fun SearchReviewResultCard(
             Icon(
                 imageVector = Icons.Default.Checklist,
                 contentDescription = null,
-                tint = ReviewAmber,
+                tint = HabitAccents.Amber,
                 modifier = Modifier.size(20.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -908,7 +1044,7 @@ private fun SearchReviewResultCard(
                     text = DateUtils.formatDayKey(item.dayKey),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ReviewAmber,
+                    color = HabitAccents.Amber,
                 )
                 Text(
                     text = item.title,
@@ -946,7 +1082,7 @@ fun MoodSelector(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "How was your day?",
+                    text = stringResource(R.string.review_how_was_your_day),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -957,7 +1093,11 @@ fun MoodSelector(
                     color = accent.copy(alpha = 0.18f),
                 ) {
                     Text(
-                        text = if (currentMood == null) "Not rated" else "${currentMood}/10",
+                        text = if (currentMood == null) {
+                        stringResource(R.string.review_not_rated)
+                    } else {
+                        stringResource(R.string.review_mood_score, currentMood)
+                    },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = accent,
@@ -995,8 +1135,8 @@ fun MoodSelector(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Terrible", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Amazing", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.review_terrible), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.review_amazing), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1020,13 +1160,13 @@ fun ReviewItemCard(
             .fillMaxWidth()
             .pressBounce(interactionSource),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDone) ReviewGreen.copy(alpha = 0.12f)
+            containerColor = if (isDone) HabitAccents.Green.copy(alpha = 0.12f)
             else if (isMissed) HabitColors.Error.copy(alpha = 0.1f)
             else MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isDone) ReviewGreen.copy(alpha = 0.45f)
+            color = if (isDone) HabitAccents.Green.copy(alpha = 0.45f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
         ),
     ) {
@@ -1041,13 +1181,13 @@ fun ReviewItemCard(
                     .size(26.dp)
                     .clip(CircleShape)
                     .background(
-                        if (isDone) ReviewGreen
+                        if (isDone) HabitAccents.Green
                         else if (isMissed) HabitColors.Error
                         else Color.Transparent
                     )
                     .border(
                         width = 2.dp,
-                        color = if (isDone) ReviewGreen
+                        color = if (isDone) HabitAccents.Green
                         else if (isMissed) HabitColors.Error
                         else MaterialTheme.colorScheme.outline,
                         shape = CircleShape
@@ -1057,8 +1197,8 @@ fun ReviewItemCard(
                 if (isDone) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Done",
-                        tint = Color.Black,
+                        contentDescription = stringResource(R.string.streaks_done),
+                        tint = HabitAccents.Ink,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1080,7 +1220,7 @@ fun ReviewItemCard(
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Delete item",
+                        contentDescription = stringResource(R.string.review_delete_item),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -1088,8 +1228,12 @@ fun ReviewItemCard(
                 IconButton(onClick = onToggle) {
                     Icon(
                         imageVector = if (isDone) Icons.AutoMirrored.Filled.Undo else Icons.Default.CheckCircle,
-                        contentDescription = if (isDone) "Mark pending" else "Mark done",
-                        tint = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else ReviewGreen
+                        contentDescription = if (isDone) {
+                        stringResource(R.string.review_mark_pending)
+                    } else {
+                        stringResource(R.string.review_mark_done)
+                    },
+                        tint = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else HabitAccents.Green
                     )
                 }
             }
@@ -1106,13 +1250,13 @@ fun AddReviewItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Review Item") },
+        title = { Text(stringResource(R.string.review_add_review_item)) },
         text = {
             TextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Item") },
-                placeholder = { Text("e.g. Did I drink enough water?") },
+                label = { Text(stringResource(R.string.review_item)) },
+                placeholder = { Text(stringResource(R.string.review_e_g_did_i_drink_enough_water)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1129,12 +1273,12 @@ fun AddReviewItemDialog(
                 },
                 enabled = title.isNotBlank()
             ) {
-                Text("Add")
+                Text(stringResource(R.string.planner_add))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.streaks_cancel))
             }
         }
     )
@@ -1159,7 +1303,7 @@ private fun JournalEntryDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { if (it.length <= JournalPrivacy.MAX_TITLE_LENGTH) title = it },
-                    label = { Text("Title (optional)") },
+                    label = { Text(stringResource(R.string.review_title_optional)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -1167,21 +1311,25 @@ private fun JournalEntryDialog(
                 OutlinedTextField(
                     value = body,
                     onValueChange = { if (it.length <= JournalPrivacy.MAX_BODY_LENGTH) body = it },
-                    label = { Text("Journal entry") },
-                    placeholder = { Text("What happened, and how do you feel?") },
+                    label = { Text(stringResource(R.string.review_journal_entry)) },
+                    placeholder = { Text(stringResource(R.string.review_what_happened_and_how_do_you_feel)) },
                     minLines = 5,
                     maxLines = 9,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     supportingText = {
                         Text(
-                            text = "${body.length}/${JournalPrivacy.MAX_BODY_LENGTH}",
+                            text = stringResource(
+                                R.string.review_character_count,
+                                body.length,
+                                JournalPrivacy.MAX_BODY_LENGTH,
+                            ),
                             fontSize = 10.sp,
                         )
                     },
                 )
                 Text(
-                    text = JournalPrivacy.PRIVATE_NOTE,
+                    text = stringResource(R.string.review_private_note),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1196,12 +1344,12 @@ private fun JournalEntryDialog(
                 },
                 enabled = body.isNotBlank(),
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.streaks_save), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.streaks_cancel))
             }
         },
     )
@@ -1239,8 +1387,8 @@ private fun TemplatesManagerDialog(
     if (candidate != null) {
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
-            title = { Text("Delete template?") },
-            text = { Text("Delete \"${candidate.name}\"? Days that already used it keep their items.") },
+            title = { Text(stringResource(R.string.review_delete_template)) },
+            text = { Text(stringResource(R.string.review_delete_template_message, candidate.name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1248,12 +1396,12 @@ private fun TemplatesManagerDialog(
                         deleteCandidate = null
                     }
                 ) {
-                    Text("Delete", color = HabitColors.Error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.streaks_delete), color = HabitColors.Error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteCandidate = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.streaks_cancel))
                 }
             },
         )
@@ -1262,7 +1410,7 @@ private fun TemplatesManagerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Review templates", fontWeight = FontWeight.ExtraBold) },
+        title = { Text(stringResource(R.string.review_review_templates), fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1273,7 +1421,7 @@ private fun TemplatesManagerDialog(
             ) {
                 if (templates.isEmpty()) {
                     Text(
-                        text = "No templates yet. Create one to reuse prompts each day.",
+                        text = stringResource(R.string.review_no_templates_yet_create_one_to_reuse_prompts),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1296,7 +1444,11 @@ private fun TemplatesManagerDialog(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "${template.prompts.size} prompts",
+                                    text = pluralStringResource(
+                                        R.plurals.review_prompts_count,
+                                        template.prompts.size,
+                                        template.prompts.size,
+                                    ),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1304,13 +1456,13 @@ private fun TemplatesManagerDialog(
                             IconButton(onClick = { editing = template }) {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
-                                    contentDescription = "Edit ${template.name}",
+                                    contentDescription = stringResource(R.string.review_edit_template_desc, template.name),
                                 )
                             }
                             IconButton(onClick = { deleteCandidate = template }) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete ${template.name}",
+                                    contentDescription = stringResource(R.string.review_delete_template_desc, template.name),
                                     tint = HabitColors.Error,
                                 )
                             }
@@ -1320,13 +1472,13 @@ private fun TemplatesManagerDialog(
                 TextButton(onClick = { creatingNew = true }) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("New template", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.review_new_template), fontWeight = FontWeight.Bold)
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.streaks_close))
             }
         },
     )
@@ -1349,7 +1501,11 @@ private fun TemplateEditorDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (initial == null) "New template" else "Edit template",
+                text = if (initial == null) {
+                    stringResource(R.string.review_new_template_title)
+                } else {
+                    stringResource(R.string.review_edit_template_title)
+                },
                 fontWeight = FontWeight.ExtraBold,
             )
         },
@@ -1364,7 +1520,7 @@ private fun TemplateEditorDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= JournalPrivacy.MAX_TEMPLATE_NAME_LENGTH) name = it },
-                    label = { Text("Template name") },
+                    label = { Text(stringResource(R.string.review_template_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -1381,7 +1537,7 @@ private fun TemplateEditorDialog(
                                     prompts[index] = it
                                 }
                             },
-                            label = { Text("Prompt ${index + 1}") },
+                            label = { Text(stringResource(R.string.review_prompt_label, index + 1)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp),
@@ -1390,7 +1546,7 @@ private fun TemplateEditorDialog(
                             IconButton(onClick = { prompts.removeAt(index) }) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Remove prompt ${index + 1}",
+                                    contentDescription = stringResource(R.string.review_remove_prompt_desc, index + 1),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -1401,7 +1557,7 @@ private fun TemplateEditorDialog(
                     TextButton(onClick = { prompts.add("") }) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Add prompt", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.review_add_prompt), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1411,12 +1567,12 @@ private fun TemplateEditorDialog(
                 onClick = { onSave(initial?.id, name, prompts.toList()) },
                 enabled = name.isNotBlank() && prompts.any { it.isNotBlank() },
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.streaks_save), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.streaks_cancel))
             }
         },
     )
@@ -1436,14 +1592,41 @@ fun moodColor(mood: Int): Color = when {
     else -> HabitColors.Secondary
 }
 
+@Composable
+fun JournalDeleteConfirmDialog(
+    entryTitle: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.review_delete_journal_entry)) },
+        text = {
+            val titleLabel = entryTitle.ifBlank {
+                stringResource(R.string.review_untitled_entry)
+            }
+            Text(stringResource(R.string.review_delete_entry_message, titleLabel))
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.streaks_delete), color = HabitColors.Error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.streaks_cancel)) }
+        },
+    )
+}
+
+@Composable
 fun moodDescription(mood: Int): String = when {
-    mood <= 2 -> "Terrible 😞"
-    mood == 3 -> "Bad 😔"
-    mood == 4 -> "Not great 😕"
-    mood == 5 -> "Okay 😐"
-    mood == 6 -> "Decent 🙂"
-    mood == 7 -> "Good 😊"
-    mood == 8 -> "Great 😄"
-    mood == 9 -> "Amazing 🤩"
-    else -> "Perfect 🌟"
+    mood <= 2 -> stringResource(R.string.review_mood_terrible)
+    mood == 3 -> stringResource(R.string.review_mood_bad)
+    mood == 4 -> stringResource(R.string.review_mood_not_great)
+    mood == 5 -> stringResource(R.string.review_mood_okay)
+    mood == 6 -> stringResource(R.string.review_mood_decent)
+    mood == 7 -> stringResource(R.string.review_mood_good)
+    mood == 8 -> stringResource(R.string.review_mood_great)
+    mood == 9 -> stringResource(R.string.review_mood_amazing)
+    else -> stringResource(R.string.review_mood_perfect)
 }

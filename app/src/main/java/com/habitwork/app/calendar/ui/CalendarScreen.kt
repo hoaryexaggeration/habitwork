@@ -1,5 +1,7 @@
 package com.habitwork.app.calendar.ui
 
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -79,6 +81,7 @@ import com.habitwork.app.ui.components.DuolingoButton
 import com.habitwork.app.util.DateUtils
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.habitwork.app.ui.theme.HabitTints
 
 @Composable
 fun CalendarScreen(
@@ -100,7 +103,7 @@ fun CalendarScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1F3326),
+                        HabitTints.Forest,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -118,24 +121,24 @@ fun CalendarScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.streaks_back),
                     )
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Calendar",
+                    text = stringResource(R.string.home_calendar),
                     fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Plan your time with ease",
+                    text = stringResource(R.string.calendar_plan_your_time_with_ease),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             DuolingoButton(
-                text = "New",
+                text = stringResource(R.string.calendar_new),
                 onClick = { viewModel.openEditorDialog() },
                 leadingIcon = Icons.Default.Add,
                 horizontalPadding = 14.dp,
@@ -172,7 +175,7 @@ fun CalendarScreen(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 IconButton(onClick = { viewModel.previous() }) {
-                    Icon(Icons.Default.ChevronLeft, contentDescription = "Previous")
+                    Icon(Icons.Default.ChevronLeft, contentDescription = stringResource(R.string.calendar_previous))
                 }
                 Text(
                     text = headerText(state.viewType, state.anchorDayKey),
@@ -181,10 +184,10 @@ fun CalendarScreen(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { viewModel.next() }) {
-                    Icon(Icons.Default.ChevronRight, contentDescription = "Next")
+                    Icon(Icons.Default.ChevronRight, contentDescription = stringResource(R.string.calendar_next))
                 }
                 TextButton(onClick = { viewModel.today() }) {
-                    Text("Today", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.streaks_today), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -205,7 +208,7 @@ fun CalendarScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Text(
-                    text = "No items in this view. Tap New to add an event.",
+                    text = stringResource(R.string.calendar_no_items_in_this_view_tap_new_to_add_an_even),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(12.dp),
@@ -266,7 +269,11 @@ fun CalendarScreen(
                     try {
                         context.startActivity(intent)
                     } catch (e: ActivityNotFoundException) {
-                        Toast.makeText(context, "No calendar app found", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.calendar_no_calendar_app_found),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     }
                 },
                 onDelete = { viewModel.requestDelete() },
@@ -277,20 +284,21 @@ fun CalendarScreen(
     if (deleteVisible && detailsEventId != null) {
         AlertDialog(
             onDismissRequest = { viewModel.cancelDelete() },
-            title = { Text("Delete event?") },
-            text = { Text("This removes the event and its reminders.") },
+            title = { Text(stringResource(R.string.calendar_delete_event)) },
+            text = { Text(stringResource(R.string.calendar_this_removes_the_event_and_its_reminders)) },
             confirmButton = {
                 TextButton(onClick = { viewModel.deleteEvent(detailsEventId!!) }) {
-                    Text("Delete")
+                    Text(stringResource(R.string.streaks_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.cancelDelete() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.cancelDelete() }) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
 }
 
+@Composable
 private fun headerText(view: CalendarViewType, anchorDayKey: String): String {
     val date = DateUtils.parseDayKey(anchorDayKey)
     return when (view) {
@@ -298,10 +306,18 @@ private fun headerText(view: CalendarViewType, anchorDayKey: String): String {
         CalendarViewType.WEEK -> {
             val start = date.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
             val end = start.plusDays(6)
-            "${start.format(DateTimeFormatter.ofPattern("d MMM"))} - ${end.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}"
+            stringResource(
+                R.string.calendar_week_range,
+                start.format(DateTimeFormatter.ofPattern("d MMM")),
+                end.format(DateTimeFormatter.ofPattern("d MMM yyyy")),
+            )
         }
         CalendarViewType.DAY -> date.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))
-        CalendarViewType.AGENDA -> "Agenda · ${date.format(DateTimeFormatter.ofPattern("d MMM"))} - ${date.plusDays(30).format(DateTimeFormatter.ofPattern("d MMM yyyy"))}"
+        CalendarViewType.AGENDA -> stringResource(
+            R.string.calendar_agenda_range,
+            date.format(DateTimeFormatter.ofPattern("d MMM")),
+            date.plusDays(30).format(DateTimeFormatter.ofPattern("d MMM yyyy")),
+        )
     }
 }
 
@@ -348,7 +364,7 @@ private fun MonthView(
                         Text(day.toString(), fontSize = 13.sp)
                         if (hasItems) {
                             Box(modifier = Modifier.size(5.dp).padding(top = 2.dp))
-                            Text("•", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(R.string.calendar_text), fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -377,7 +393,7 @@ private fun WeekView(
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (dayItems.isEmpty()) {
-                        Text("No items", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.calendar_no_items), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         dayItems.forEach { item ->
                             ItemRow(item)
@@ -405,13 +421,13 @@ private fun DayView(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (allDay.isNotEmpty()) {
             item {
-                Text("All day", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(R.string.home_all_day), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
             items(allDay) { item -> ItemCard(item, onOpen) }
         }
         if (timed.isNotEmpty()) {
             item {
-                Text("Timed", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(R.string.calendar_timed), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
             items(clusters) { cluster ->
                 if (cluster.size <= 1) {
@@ -428,7 +444,7 @@ private fun DayView(
             }
         }
         if (dayItems.isEmpty()) {
-            item { Text("No items", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(stringResource(R.string.calendar_no_items), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -484,7 +500,7 @@ private fun AgendaView(
             items(dayItems) { item -> ItemCard(item, onOpen) }
         }
         if (items.isEmpty()) {
-            item { Text("No upcoming items", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(stringResource(R.string.calendar_no_upcoming_items), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -505,20 +521,28 @@ private fun ItemCard(item: CalendarItem, onOpen: (Long) -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.title, fontWeight = FontWeight.Medium)
                 val timeText = if (item.allDay) {
-                    "All day"
+                    stringResource(R.string.home_all_day)
                 } else {
-                    "${item.startHour?.toString()?.padStart(2, '0')}:${item.startMinute?.toString()?.padStart(2, '0')} - " +
-                        "${item.endHour?.toString()?.padStart(2, '0')}:${item.endMinute?.toString()?.padStart(2, '0')}"
+                    stringResource(
+                        R.string.calendar_time_range,
+                        "${item.startHour?.toString()?.padStart(2, '0')}:${item.startMinute?.toString()?.padStart(2, '0')}",
+                        "${item.endHour?.toString()?.padStart(2, '0')}:${item.endMinute?.toString()?.padStart(2, '0')}",
+                    )
                 }
                 val typeLabel = when (item.itemType) {
-                    com.habitwork.app.domain.calendar.CalendarItemType.EVENT -> "Event"
-                    com.habitwork.app.domain.calendar.CalendarItemType.TIME_BLOCK -> "Time block"
-                    com.habitwork.app.domain.calendar.CalendarItemType.TASK -> "Task"
-                    com.habitwork.app.domain.calendar.CalendarItemType.HABIT -> "Habit"
-                    com.habitwork.app.domain.calendar.CalendarItemType.FOCUS -> "Focus"
+                    com.habitwork.app.domain.calendar.CalendarItemType.EVENT ->
+                        stringResource(R.string.home_calendar_event)
+                    com.habitwork.app.domain.calendar.CalendarItemType.TIME_BLOCK ->
+                        stringResource(R.string.home_calendar_time_block)
+                    com.habitwork.app.domain.calendar.CalendarItemType.TASK ->
+                        stringResource(R.string.home_calendar_task)
+                    com.habitwork.app.domain.calendar.CalendarItemType.HABIT ->
+                        stringResource(R.string.home_calendar_habit)
+                    com.habitwork.app.domain.calendar.CalendarItemType.FOCUS ->
+                        stringResource(R.string.home_calendar_focus)
                 }
                 Text(
-                    "$typeLabel · $timeText",
+                    stringResource(R.string.calendar_type_time, typeLabel, timeText),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -532,8 +556,10 @@ private fun ItemCard(item: CalendarItem, onOpen: (Long) -> Unit) {
 
 @Composable
 private fun ItemRow(item: CalendarItem) {
+    val startHour = item.startHour?.toString()?.padStart(2, '0') ?: "--"
+    val startMinute = item.startMinute?.toString()?.padStart(2, '0') ?: "--"
     Text(
-        text = "${item.startHour?.toString()?.padStart(2, '0') ?: "--"}:${item.startMinute?.toString()?.padStart(2, '0') ?: "--"} ${item.title}",
+        text = stringResource(R.string.calendar_item_row, "$startHour:$startMinute", item.title),
         fontSize = 12.sp,
     )
 }
@@ -546,6 +572,7 @@ private fun EventEditorDialog(
     onDismiss: () -> Unit,
     onSave: (CalendarEvent) -> Unit,
 ) {
+    val invalidEvent = stringResource(R.string.calendar_invalid_event)
     var title by remember { mutableStateOf(event?.title ?: "") }
     var notes by remember { mutableStateOf(event?.notes ?: "") }
     var location by remember { mutableStateOf(event?.location ?: "") }
@@ -589,33 +616,41 @@ private fun EventEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (event == null) "New event" else "Edit event") },
+        title = {
+            Text(
+                if (event == null) {
+                    stringResource(R.string.calendar_new_event)
+                } else {
+                    stringResource(R.string.calendar_edit_event)
+                }
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") })
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") })
-                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location") })
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.calendar_title)) })
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(stringResource(R.string.calendar_notes)) })
+                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text(stringResource(R.string.calendar_location)) })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = type == CalendarEventType.EVENT, onClick = { type = CalendarEventType.EVENT }, label = { Text("Event") })
-                    FilterChip(selected = type == CalendarEventType.TIME_BLOCK, onClick = { type = CalendarEventType.TIME_BLOCK }, label = { Text("Time block") })
+                    FilterChip(selected = type == CalendarEventType.EVENT, onClick = { type = CalendarEventType.EVENT }, label = { Text(stringResource(R.string.home_calendar_event)) })
+                    FilterChip(selected = type == CalendarEventType.TIME_BLOCK, onClick = { type = CalendarEventType.TIME_BLOCK }, label = { Text(stringResource(R.string.home_calendar_time_block)) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("All day")
+                    Text(stringResource(R.string.home_all_day))
                     Spacer(Modifier.width(8.dp))
                     Switch(checked = allDay, onCheckedChange = { allDay = it })
                 }
-                OutlinedTextField(value = startDay, onValueChange = { startDay = it }, label = { Text("Start day (yyyy-MM-dd)") })
+                OutlinedTextField(value = startDay, onValueChange = { startDay = it }, label = { Text(stringResource(R.string.calendar_start_day_yyyy_mm_dd)) })
                 if (!allDay) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = startHour, onValueChange = { startHour = it }, label = { Text("Start hour") }, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = startMinute, onValueChange = { startMinute = it }, label = { Text("Start minute") }, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = startHour, onValueChange = { startHour = it }, label = { Text(stringResource(R.string.calendar_start_hour)) }, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = startMinute, onValueChange = { startMinute = it }, label = { Text(stringResource(R.string.calendar_start_minute)) }, modifier = Modifier.weight(1f))
                     }
                 }
-                OutlinedTextField(value = endDay, onValueChange = { endDay = it }, label = { Text("End day (yyyy-MM-dd)") })
+                OutlinedTextField(value = endDay, onValueChange = { endDay = it }, label = { Text(stringResource(R.string.calendar_end_day_yyyy_mm_dd)) })
                 if (!allDay) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = endHour, onValueChange = { endHour = it }, label = { Text("End hour") }, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = endMinute, onValueChange = { endMinute = it }, label = { Text("End minute") }, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = endHour, onValueChange = { endHour = it }, label = { Text(stringResource(R.string.calendar_end_hour)) }, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = endMinute, onValueChange = { endMinute = it }, label = { Text(stringResource(R.string.calendar_end_minute)) }, modifier = Modifier.weight(1f))
                     }
                 }
                 // recurrence dropdown
@@ -625,7 +660,7 @@ private fun EventEditorDialog(
                         value = recurrence.name,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Recurrence") },
+                        label = { Text(stringResource(R.string.calendar_recurrence)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = recExpanded) },
                         modifier = Modifier.menuAnchor(),
                     )
@@ -636,22 +671,22 @@ private fun EventEditorDialog(
                     }
                 }
                 if (recurrence == CalendarRecurrenceKind.EVERY_N_DAYS) {
-                    OutlinedTextField(value = interval, onValueChange = { interval = it }, label = { Text("Every N days") })
+                    OutlinedTextField(value = interval, onValueChange = { interval = it }, label = { Text(stringResource(R.string.streaks_every_n_days)) })
                 }
-                OutlinedTextField(value = untilDay, onValueChange = { untilDay = it }, label = { Text("Recurrence until (yyyy-MM-dd, optional)") })
+                OutlinedTextField(value = untilDay, onValueChange = { untilDay = it }, label = { Text(stringResource(R.string.calendar_recurrence_until_yyyy_mm_dd_optional)) })
                 if (!allDay) {
                     var remExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(expanded = remExpanded, onExpandedChange = { remExpanded = !remExpanded }) {
                         OutlinedTextField(
-                            value = reminder?.toString() ?: "None",
+                            value = reminder?.toString() ?: stringResource(R.string.planner_none),
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Reminder minutes before") },
+                            label = { Text(stringResource(R.string.calendar_reminder_minutes_before)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = remExpanded) },
                             modifier = Modifier.menuAnchor(),
                         )
                         ExposedDropdownMenu(expanded = remExpanded, onDismissRequest = { remExpanded = false }) {
-                            DropdownMenuItem(text = { Text("None") }, onClick = { reminder = null; remExpanded = false })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.planner_none)) }, onClick = { reminder = null; remExpanded = false })
                             listOf(0, 5, 15, 30, 60).forEach { m ->
                                 DropdownMenuItem(text = { Text("$m") }, onClick = { reminder = m; remExpanded = false })
                             }
@@ -662,21 +697,22 @@ private fun EventEditorDialog(
                 var taskExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded = taskExpanded, onExpandedChange = { taskExpanded = !taskExpanded }) {
                     OutlinedTextField(
-                        value = tasks.firstOrNull { it.id == selectedTaskId }?.title ?: "None",
+                        value = tasks.firstOrNull { it.id == selectedTaskId }?.title
+                            ?: stringResource(R.string.planner_none),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Linked task") },
+                        label = { Text(stringResource(R.string.calendar_linked_task)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = taskExpanded) },
                         modifier = Modifier.menuAnchor(),
                     )
                     ExposedDropdownMenu(expanded = taskExpanded, onDismissRequest = { taskExpanded = false }) {
-                        DropdownMenuItem(text = { Text("None") }, onClick = { selectedTaskId = null; taskExpanded = false })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.planner_none)) }, onClick = { selectedTaskId = null; taskExpanded = false })
                         tasks.forEach { task ->
                             DropdownMenuItem(text = { Text(task.title) }, onClick = { selectedTaskId = task.id; taskExpanded = false })
                         }
                     }
                 }
-                OutlinedTextField(value = timezoneId, onValueChange = { timezoneId = it }, label = { Text("Timezone (IANA)") })
+                OutlinedTextField(value = timezoneId, onValueChange = { timezoneId = it }, label = { Text(stringResource(R.string.calendar_timezone_iana)) })
                 if (error != null) {
                     Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
@@ -714,14 +750,14 @@ private fun EventEditorDialog(
                     )
                     onSave(newEvent)
                 } catch (e: Exception) {
-                    error = e.message ?: "Invalid event"
+                    error = e.message ?: invalidEvent
                 }
             }) {
-                Text("Save")
+                Text(stringResource(R.string.streaks_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.streaks_cancel)) }
         },
     )
 }
@@ -740,38 +776,75 @@ private fun EventDetailsDialog(
         title = { Text(event.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Type: ${event.eventType.name}")
-                Text("All day: ${event.allDay}")
+                Text(stringResource(R.string.calendar_detail_type, event.eventType.name))
+                Text(
+                    stringResource(
+                        R.string.calendar_detail_all_day,
+                        if (event.allDay) stringResource(R.string.calendar_yes)
+                        else stringResource(R.string.calendar_no),
+                    )
+                )
                 if (!event.allDay) {
-                    Text("Start: ${event.startDayKey} ${event.startHour}:${event.startMinute?.toString()?.padStart(2, '0')}")
-                    Text("End: ${event.endDayKey} ${event.endHour}:${event.endMinute?.toString()?.padStart(2, '0')}")
+                    Text(
+                        stringResource(
+                            R.string.calendar_detail_start,
+                            event.startDayKey,
+                            "${event.startHour}:${event.startMinute?.toString()?.padStart(2, '0')}",
+                        )
+                    )
+                    Text(
+                        stringResource(
+                            R.string.calendar_detail_end,
+                            event.endDayKey,
+                            "${event.endHour}:${event.endMinute?.toString()?.padStart(2, '0')}",
+                        )
+                    )
                 } else {
-                    Text("Dates: ${event.startDayKey} to ${event.endDayKey}")
+                    Text(stringResource(R.string.calendar_detail_dates, event.startDayKey, event.endDayKey))
                 }
                 val deviceZone = java.time.ZoneId.systemDefault().id
                 if (event.timezoneId != deviceZone) {
-                    Text("Timezone: ${event.timezoneId} (device: $deviceZone)", color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(R.string.calendar_detail_timezone_device, event.timezoneId, deviceZone),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 } else {
-                    Text("Timezone: ${event.timezoneId}")
+                    Text(stringResource(R.string.calendar_detail_timezone, event.timezoneId))
                 }
-                if (event.location.isNotBlank()) Text("Location: ${event.location}")
-                if (event.notes.isNotBlank()) Text("Notes: ${event.notes}")
-                Text("Recurrence: ${event.recurrenceKind.name}")
-                if (event.reminderMinutesBefore != null) Text("Reminder: ${event.reminderMinutesBefore} min before")
+                if (event.location.isNotBlank()) {
+                    Text(stringResource(R.string.calendar_detail_location, event.location))
+                }
+                if (event.notes.isNotBlank()) {
+                    Text(stringResource(R.string.calendar_detail_notes, event.notes))
+                }
+                Text(stringResource(R.string.calendar_detail_recurrence, event.recurrenceKind.name))
+                if (event.reminderMinutesBefore != null) {
+                    Text(
+                        stringResource(
+                            R.string.calendar_detail_reminder,
+                            event.reminderMinutesBefore,
+                        )
+                    )
+                }
                 if (event.taskId != null) {
-                    Text("Linked task: ${linkedTaskTitle ?: "#${event.taskId}"}")
+                    Text(
+                        stringResource(
+                            R.string.calendar_detail_linked_task,
+                            linkedTaskTitle ?: "#${event.taskId}",
+                        )
+                    )
                 }
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onAddToSystem) { Text("Add to system calendar") }
-                TextButton(onClick = onEdit) { Text("Edit") }
-                TextButton(onClick = onDelete) { Text("Delete") }
+                TextButton(onClick = onAddToSystem) { Text(stringResource(R.string.calendar_add_to_system_calendar)) }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.streaks_edit)) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.streaks_delete)) }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.streaks_close)) }
         },
     )
 }

@@ -39,12 +39,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.habitwork.app.HabitWorkApp
+import com.habitwork.app.R
 import com.habitwork.app.alarm.AlarmReceiver
 import com.habitwork.app.alarm.AlarmRingService
 import com.habitwork.app.data.db.HabitEntity
@@ -75,7 +78,8 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             val reminderId = intent.getLongExtra(AlarmReceiver.EXTRA_REMINDER_ID, -1)
-            val habitName = intent.getStringExtra(AlarmReceiver.EXTRA_HABIT_NAME) ?: "Habit"
+            val habitName = intent.getStringExtra(AlarmReceiver.EXTRA_HABIT_NAME)
+                ?: stringResource(R.string.alarm_habit_fallback)
 
             AlarmScreen(
                 reminderId = reminderId,
@@ -108,6 +112,7 @@ fun AlarmScreen(
     var showSnoozeOptions by remember { mutableStateOf(false) }
     var data by remember { mutableStateOf<AlarmUiData?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    val notScheduledMessage = stringResource(R.string.alarm_not_scheduled_day)
 
     LaunchedEffect(reminderId) {
         val loaded = viewModel.load(reminderId)
@@ -185,7 +190,7 @@ fun AlarmScreen(
             )
 
             Text(
-                text = "Time to check in on your habit!",
+                text = stringResource(R.string.alarm_time_to_check_in),
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -221,7 +226,7 @@ fun AlarmScreen(
                                         if (outcome is CompleteDayOutcome.Recorded) {
                                             onDismiss()
                                         } else {
-                                            message = "Today is not a scheduled day for this habit."
+                                            message = notScheduledMessage
                                         }
                                     }
                                 },
@@ -234,7 +239,7 @@ fun AlarmScreen(
                                     .fillMaxWidth()
                                     .height(56.dp)
                             ) {
-                                Text("Check in", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.alarm_check_in), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -252,7 +257,7 @@ fun AlarmScreen(
                                     .fillMaxWidth()
                                     .height(56.dp)
                             ) {
-                                Text("I Relapsed", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.alarm_relapsed), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -267,7 +272,7 @@ fun AlarmScreen(
                                 .fillMaxWidth()
                                 .height(54.dp)
                         ) {
-                            Text("Snooze", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.alarm_snooze), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         }
 
                         TextButton(
@@ -276,11 +281,11 @@ fun AlarmScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Dismiss", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.alarm_dismiss), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         }
                     } else {
                         Text(
-                            text = "Snooze for",
+                            text = stringResource(R.string.alarm_snooze_for),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -296,7 +301,7 @@ fun AlarmScreen(
                                 .fillMaxWidth()
                                 .padding(top = 4.dp)
                         ) {
-                            Text("Back", fontSize = 15.sp)
+                            Text(stringResource(R.string.alarm_back), fontSize = 15.sp)
                         }
                     }
                 }
@@ -305,9 +310,14 @@ fun AlarmScreen(
     }
 }
 
+@Composable
 private fun snoozeLabel(minutes: Int, defaultMinutes: Int): String {
-    val base = if (minutes == 60) "1 hour" else "$minutes minutes"
-    return if (minutes == defaultMinutes) "$base (default)" else base
+    val base = if (minutes == 60) {
+        stringResource(R.string.alarm_snooze_one_hour)
+    } else {
+        pluralStringResource(R.plurals.alarm_snooze_minutes, minutes, minutes)
+    }
+    return if (minutes == defaultMinutes) stringResource(R.string.alarm_snooze_default, base) else base
 }
 
 @Composable

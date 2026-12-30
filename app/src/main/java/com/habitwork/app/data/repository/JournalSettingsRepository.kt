@@ -25,9 +25,17 @@ class SharedPreferencesJournalSettingsRepository(
         prefs.edit().putBoolean(KEY_TEMPLATES_SEEDED, true).apply()
     }
 
+    override fun isJournalEncryptionMigrated(): Boolean =
+        prefs.getBoolean(KEY_ENCRYPTION_MIGRATED, false)
+
+    override fun markJournalEncryptionMigrated() {
+        prefs.edit().putBoolean(KEY_ENCRYPTION_MIGRATED, true).apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "habitwork_journal_settings"
         const val KEY_PREVIEWS_HIDDEN = "previews_hidden"
         const val KEY_TEMPLATES_SEEDED = "templates_seeded_v1"
+        const val KEY_ENCRYPTION_MIGRATED = "encryption_migrated_v1"
     }
 }

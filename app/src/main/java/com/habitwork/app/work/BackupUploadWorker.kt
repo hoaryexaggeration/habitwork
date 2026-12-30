@@ -1,6 +1,7 @@
 package com.habitwork.app.work
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -32,6 +33,7 @@ class WorkManagerBackupScheduler(context: Context) : BackupWorkScheduler {
     override fun schedulePending(userId: String, delayMillis: Long) {
         val request = OneTimeWorkRequestBuilder<BackupUploadWorker>()
             .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
             .setConstraints(networkConstraints())
             .addTag(TAG_BACKUP)
             .build()
@@ -44,6 +46,7 @@ class WorkManagerBackupScheduler(context: Context) : BackupWorkScheduler {
 
     override fun scheduleDaily(userId: String) {
         val request = PeriodicWorkRequestBuilder<BackupUploadWorker>(24, TimeUnit.HOURS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
             .setConstraints(networkConstraints())
             .addTag(TAG_BACKUP)
             .build()

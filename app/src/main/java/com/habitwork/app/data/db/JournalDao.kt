@@ -24,13 +24,6 @@ interface JournalDao {
     @Query("SELECT * FROM journal_entries WHERE id = :id")
     suspend fun byId(id: Long): JournalEntryEntity?
 
-    @Query(
-        "SELECT * FROM journal_entries WHERE title LIKE :pattern ESCAPE '\\' " +
-            "OR body LIKE :pattern ESCAPE '\\' " +
-            "ORDER BY dayKey DESC, createdAtEpochMillis DESC, id DESC LIMIT :limit"
-    )
-    suspend fun search(pattern: String, limit: Int): List<JournalEntryEntity>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: JournalEntryEntity): Long
 

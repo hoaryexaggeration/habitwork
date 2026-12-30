@@ -6,12 +6,15 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.habitwork.app.BuildConfig
 import com.habitwork.app.HabitWorkApp
 import com.habitwork.app.core.time.TimeProvider
 import com.habitwork.app.data.db.DayReviewEntity
 import com.habitwork.app.data.db.ReviewItemEntity
 import com.habitwork.app.data.db.ReviewItemStatus
 import com.habitwork.app.domain.journal.JournalEntry
+import com.habitwork.app.domain.journal.JournalExportReview
+import com.habitwork.app.domain.journal.JournalExportSerializer
 import com.habitwork.app.domain.journal.ReviewTemplate
 import com.habitwork.app.domain.repository.JournalRepository
 import com.habitwork.app.domain.repository.JournalSettingsRepository
@@ -22,6 +25,7 @@ import com.habitwork.app.domain.usecase.journal.DeleteJournalEntryUseCase
 import com.habitwork.app.domain.usecase.journal.DeleteReviewTemplateUseCase
 import com.habitwork.app.domain.usecase.journal.EnsureDefaultTemplatesUseCase
 import com.habitwork.app.domain.usecase.journal.HistorySearchResults
+import com.habitwork.app.domain.usecase.journal.RestoreJournalEntryUseCase
 import com.habitwork.app.domain.usecase.journal.SaveReviewTemplateUseCase
 import com.habitwork.app.domain.usecase.journal.SearchJournalHistoryUseCase
 import com.habitwork.app.domain.usecase.journal.UpdateJournalEntryUseCase
@@ -29,9 +33,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+data class JournalExportPayload(
+    val bytes: ByteArray,
+    val fileName: String,
+)
 
 data class ReviewState(
     val selectedDay: LocalDate,
@@ -47,6 +57,8 @@ data class ReviewState(
     val isSearchLoading: Boolean = false,
     val isLoading: Boolean = true,
     val message: String? = null,
+    val deletedJournalEntry: JournalEntry? = null,
+    val exportPayload: JournalExportPayload? = null,
 ) {
     val selectedDayKey: String
         get() = selectedDay.format(TimeProvider.DAY_FORMATTER)
@@ -72,6 +84,7 @@ class ReviewViewModel(
     private val addJournalEntryUseCase: AddJournalEntryUseCase,
     private val updateJournalEntryUseCase: UpdateJournalEntryUseCase,
     private val deleteJournalEntryUseCase: DeleteJournalEntryUseCase,
+    private val restoreJournalEntryUseCase: RestoreJournalEntryUseCase,
     private val saveReviewTemplateUseCase: SaveReviewTemplateUseCase,
     private val deleteReviewTemplateUseCase: DeleteReviewTemplateUseCase,
     private val applyReviewTemplateUseCase: ApplyReviewTemplateUseCase,
@@ -247,16 +260,86 @@ class ReviewViewModel(
 
     fun deleteJournalEntry(id: Long) {
         viewModelScope.launch {
+            val existing = journalRepository.getEntry(id)
             runCatching {
                 deleteJournalEntryUseCase(id)
             }.onSuccess {
                 _state.update {
                     it.copy(
                         revealedEntryIds = it.revealedEntryIds - id,
-                        message = "Journal entry deleted",
+                        deletedJournalEntry = existing,
+                        message = if (existing == null) "Journal entry deleted" else it.message,
                     )
                 }
             }.onFailure { showError(it) }
+        }
+    }
+
+    /** Puts back the last deleted journal entry with its old id and timestamps. */
+    fun undoDeleteJournalEntry() {
+        val entry = _state.value.deletedJournalEntry ?: return
+        viewModelScope.launch {
+            runCatching { restoreJournalEntryUseCase(entry) }
+                .onSuccess {
+                    _state.update {
+                        it.copy(
+                            deletedJournalEntry = null,
+                            message = "Journal entry restored",
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(deletedJournalEntry = null) }
+                    showError(it)
+                }
+        }
+    }
+
+    fun dismissDeletedJournalEntry() {
+        _state.update { it.copy(deletedJournalEntry = null) }
+    }
+
+    /** Builds plain JSON export bytes for all journal entries and day reviews. */
+    fun prepareJournalExport() {
+        viewModelScope.launch {
+            runCatching {
+                val entries = journalRepository.getAllEntriesSnapshot()
+                val reviews = reviewRepository.observeAllReviews().first().map { review ->
+                    JournalExportReview(
+                        dayKey = review.dayKey,
+                        mood = review.mood,
+                        completedAt = review.completedAt,
+                    )
+                }
+                JournalExportSerializer.encode(
+                    entries = entries,
+                    reviews = reviews,
+                    exportedAtEpochMillis = timeProvider.nowMillis(),
+                    appVersion = BuildConfig.VERSION_NAME,
+                )
+            }.onSuccess { bytes ->
+                _state.update {
+                    it.copy(
+                        exportPayload = JournalExportPayload(
+                            bytes = bytes,
+                            fileName = JournalExportSerializer.fileName(timeProvider.todayKey()),
+                        )
+                    )
+                }
+            }.onFailure { showError(it) }
+        }
+    }
+
+    fun clearExportPayload() {
+        _state.update { it.copy(exportPayload = null) }
+    }
+
+    fun onExportResult(success: Boolean) {
+        _state.update {
+            it.copy(
+                exportPayload = null,
+                message = if (success) "Journal exported" else "Could not save the export file",
+            )
         }
     }
 
@@ -381,6 +464,7 @@ class ReviewViewModel(
                     addJournalEntryUseCase = container.addJournalEntryUseCase,
                     updateJournalEntryUseCase = container.updateJournalEntryUseCase,
                     deleteJournalEntryUseCase = container.deleteJournalEntryUseCase,
+                    restoreJournalEntryUseCase = container.restoreJournalEntryUseCase,
                     saveReviewTemplateUseCase = container.saveReviewTemplateUseCase,
                     deleteReviewTemplateUseCase = container.deleteReviewTemplateUseCase,
                     applyReviewTemplateUseCase = container.applyReviewTemplateUseCase,

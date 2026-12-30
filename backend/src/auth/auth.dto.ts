@@ -49,3 +49,24 @@ export class LogoutDto {
   @IsString({ message: 'Refresh token is required.' })
   refreshToken!: string;
 }
+
+export class ForgotPasswordDto {
+  @Transform(trimLower)
+  @IsEmail({}, { message: 'Enter a valid email address.' })
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @Transform(trimLower)
+  @IsEmail({}, { message: 'Enter a valid email address.' })
+  email!: string;
+
+  @Transform(trim)
+  @IsString({ message: 'Enter the 6-digit code from your email.' })
+  @Matches(/^\d{6}$/, { message: 'Enter the 6-digit code from your email.' })
+  code!: string;
+
+  @IsString({ message: 'Password is required.' })
+  @Length(8, 128, { message: 'Password must be 8 to 128 characters.' })
+  newPassword!: string;
+}

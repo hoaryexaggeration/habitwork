@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -19,7 +20,9 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -49,15 +52,20 @@ import com.habitwork.app.home.ui.HomeScreen
 import com.habitwork.app.planner.ui.PlannerScreen
 import com.habitwork.app.profile.ui.ProfileScreen
 import com.habitwork.app.review.ui.ReviewScreen
+import com.habitwork.app.settings.ui.SettingsScreen
 import com.habitwork.app.social.ui.ChallengeDetailScreen
 import com.habitwork.app.social.ui.SocialScreen
 import com.habitwork.app.streaks.ui.StreaksScreen
 import com.habitwork.app.ui.components.AnimatedTabIcon
+import com.habitwork.app.ui.motion.LocalAppSettings
 import com.habitwork.app.ui.theme.HabitWorkTheme
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitGradients
 
 class MainActivity : ComponentActivity() {
     companion object {
         val pendingOpenFocus = mutableStateOf(false)
+        val pendingOpenSocialNudges = mutableStateOf(false)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,13 +73,21 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(com.habitwork.app.alarm.FocusNotifications.EXTRA_OPEN_FOCUS, false) == true) {
             pendingOpenFocus.value = true
         }
+        if (intent?.getBooleanExtra(com.habitwork.app.alarm.NudgeNotifications.EXTRA_OPEN_SOCIAL_NUDGES, false) == true) {
+            pendingOpenSocialNudges.value = true
+        }
+        val container = (application as HabitWorkApp).container
         setContent {
-            HabitWorkTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    HabitWorkNavHost()
+            val settings by container.appSettingsRepository.observe()
+                .collectAsState(initial = container.appSettingsRepository.get())
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                HabitWorkTheme {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        HabitWorkNavHost()
+                    }
                 }
             }
         }
@@ -82,12 +98,16 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(com.habitwork.app.alarm.FocusNotifications.EXTRA_OPEN_FOCUS, false)) {
             pendingOpenFocus.value = true
         }
+        if (intent.getBooleanExtra(com.habitwork.app.alarm.NudgeNotifications.EXTRA_OPEN_SOCIAL_NUDGES, false)) {
+            pendingOpenSocialNudges.value = true
+        }
     }
 }
 
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Default.Home),
-    PLANNER("planner", "Planner", Icons.AutoMirrored.Filled.EventNote),
+    HABITS("habits", "Habits", Icons.Default.LocalFireDepartment),
+    PLAN("plan", "Plan", Icons.AutoMirrored.Filled.EventNote),
     FOCUS("focus", "Focus", Icons.Default.PlayArrow),
     SOCIAL("social", "Social", Icons.Default.Groups)
 }
@@ -95,8 +115,8 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
 const val CALENDAR_ROUTE = "calendar"
 const val ANALYTICS_ROUTE = "analytics"
 
-const val STREAKS_ROUTE = "streaks"
 const val PROFILE_ROUTE = "profile"
+const val SETTINGS_ROUTE = "settings"
 const val ACCOUNT_ROUTE = "account?fromBackup={fromBackup}"
 const val BACKUP_ROUTE = "backup"
 const val BACKUP_UPLOAD_ROUTE = "backup/upload?overwrite={overwrite}"
@@ -117,6 +137,16 @@ fun HabitWorkNavHost() {
         if (openFocus) {
             navController.navigate(Tab.FOCUS.route) { launchSingleTop = true }
             MainActivity.pendingOpenFocus.value = false
+        }
+    }
+    val openSocialNudges by MainActivity.pendingOpenSocialNudges
+    LaunchedEffect(openSocialNudges) {
+        if (openSocialNudges) {
+            navController.navigate(Tab.SOCIAL.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
         }
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -146,12 +176,8 @@ fun HabitWorkNavHost() {
                             launchSingleTop = true
                         }
                     },
-                    onOpenStreaks = {
-                        navController.navigate(STREAKS_ROUTE) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenPlanner = { navigateToTab(Tab.PLANNER) },
+                    onOpenStreaks = { navigateToTab(Tab.HABITS) },
+                    onOpenPlanner = { navigateToTab(Tab.PLAN) },
                     onOpenCalendar = {
                         navController.navigate(CALENDAR_ROUTE) {
                             launchSingleTop = true
@@ -172,7 +198,16 @@ fun HabitWorkNavHost() {
             composable(ANALYTICS_ROUTE) {
                 AnalyticsScreen(onBack = { navController.popBackStack() })
             }
-            composable(Tab.PLANNER.route) { PlannerScreen() }
+            composable(Tab.HABITS.route) {
+                StreaksScreen(
+                    onOpenSettings = {
+                        navController.navigate(SETTINGS_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(Tab.PLAN.route) { PlannerScreen() }
             composable(CALENDAR_ROUTE) {
                 CalendarScreen(onBack = { navController.popBackStack() })
             }
@@ -203,8 +238,8 @@ fun HabitWorkNavHost() {
                     onBack = { navController.popBackStack() },
                 )
             }
-            composable(STREAKS_ROUTE) {
-                StreaksScreen(onBack = { navController.popBackStack() })
+            composable(SETTINGS_ROUTE) {
+                SettingsScreen(onBack = { navController.popBackStack() })
             }
             composable(PROFILE_ROUTE) {
                 ProfileScreen(
@@ -241,6 +276,16 @@ fun HabitWorkNavHost() {
                     },
                     onOpenBackup = {
                         navController.navigate(BACKUP_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenRestore = {
+                        navController.navigate(RESTORE_ROUTE) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenSettings = {
+                        navController.navigate(SETTINGS_ROUTE) {
                             launchSingleTop = true
                         }
                     },
@@ -386,7 +431,7 @@ fun HabitWorkNavHost() {
                         selected = selected,
                         onClick = { navigateToTab(tab) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.White,
+                            selectedIconColor = HabitAccents.OnAccent,
                             selectedTextColor = colors.first(),
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -400,9 +445,9 @@ fun HabitWorkNavHost() {
 }
 
 private fun tabColors(tab: Tab): List<Color> = when (tab) {
-    Tab.HOME -> listOf(Color(0xFFFFB703), Color(0xFFFF7A1A))
-    Tab.PLANNER -> listOf(Color(0xFF4D8BFF), Color(0xFF22D3EE))
-
-    Tab.FOCUS -> listOf(Color(0xFFA77BFF), Color(0xFFFF5C8A))
-    Tab.SOCIAL -> listOf(Color(0xFF22C55E), Color(0xFF22D3EE))
+    Tab.HOME -> HabitGradients.HomeTab
+    Tab.HABITS -> HabitGradients.HabitsTab
+    Tab.PLAN -> HabitGradients.PlanTab
+    Tab.FOCUS -> HabitGradients.FocusTab
+    Tab.SOCIAL -> HabitGradients.SocialTab
 }

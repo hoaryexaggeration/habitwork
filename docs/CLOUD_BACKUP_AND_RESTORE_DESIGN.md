@@ -190,7 +190,7 @@ Purpose: get the account that owns the backup. Do not build a second login form.
 - After success, return to the Cloud backup screen. If the user is already signed in, skip this screen.
 - If the user cancels, return to the signed-out Cloud backup view. No upload starts.
 - Session expiry during backup: the backup screen shows "Session ended. Sign in again." The user signs in again as the same account to continue. If another account signs in, backup stays OFF.
-- Limit: there is no password reset flow today. A user who lost the phone and forgot the password cannot restore until password reset is added. Mark this as a release blocker for public use.
+- Password reset (added in Phase 11, slice 11J): a signed-out user can request a 6-digit code by email and set a new password from the Account screen. After that, sign in on the new phone and restore. The server revokes all sessions on reset, so all devices sign in again.
 
 ### 7.2 Cloud backup screen
 
@@ -332,7 +332,7 @@ Error states:
 - Turning backup off stops uploads. Deleting the cloud copy removes the snapshot row from the live database. Neon point-in-time backups can keep old data for the provider's retention window; check your Neon plan before promising instant purge from all backups.
 - Update `docs/PRODUCT_SPECIFICATION.md` and `docs/PHASE_08_API_CONTRACT.md` at implementation time: the old "never upload" rule applies only when cloud backup is OFF (or was never turned on).
 - Rate limit and 10 MB cap limit abuse.
-- Account recovery: no password reset exists yet. Add email-based password reset before public release if restore is a promised recovery path.
+- Account recovery: email-based password reset is available from the Account screen (Phase 11, slice 11J). The reset code is sent through Resend and expires after 30 minutes.
 
 ## 10. Edge cases
 
@@ -341,7 +341,7 @@ Error states:
 | Uninstall app, cloud copy exists | Local data lost. Install again, sign in, restore. |
 | Lost phone, backup was ON | Install on new phone, sign in, restore, then turn backup ON. Needs email and password. |
 | Lost phone, backup was never ON | No cloud copy. Local data is lost. |
-| User forgets password | Cannot sign in or restore. No password reset yet. |
+| User forgets password | Use "Forgot password?" on the Account screen: request a 6-digit code by email, set a new password, then sign in and restore. |
 | Phone has local data, user restores | Local backed-up data is replaced after confirmation. Allies contacts stay. |
 | Restore on a fresh install | No typing needed; one confirmation. |
 | Two phones with backup ON | Later upload gets `409`. User picks restore or overwrite. No silent overwrite. |
@@ -402,4 +402,4 @@ Manual phone checklist (two devices, if possible):
 11. Delete account; confirm cloud copy is removed and local data stays.
 12. Visual review of sign-in note, Cloud backup screen, upload screen and restore screen with large font and screen reader.
 
-Not covered by this design: challenges, feed, shared streaks, multi-device merge, background sync of social data, end-to-end encryption, password reset.
+Not covered by this design: challenges, feed, shared streaks, multi-device merge, background sync of social data, end-to-end encryption. Password reset is covered by `docs/PHASE_11_API_CONTRACT.md` section 1.

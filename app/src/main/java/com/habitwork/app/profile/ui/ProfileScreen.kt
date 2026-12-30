@@ -1,5 +1,8 @@
 package com.habitwork.app.profile.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,12 +63,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
+import com.habitwork.app.ui.theme.HabitGradients
 
-private val ProfilePurple = Color(0xFFA77BFF)
-private val ProfilePink = Color(0xFFFF5C8A)
-private val ProfileOrange = Color(0xFFFF9F1C)
-private val ProfileGreen = Color(0xFF22C55E)
-private val ProfileBlue = Color(0xFF4D8BFF)
 
 @Composable
 fun ProfileScreen(
@@ -76,9 +78,15 @@ fun ProfileScreen(
     onOpenFriends: () -> Unit = {},
     onOpenReview: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
+    onOpenRestore: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshCloudRestore()
+    }
 
     Box(
         modifier = Modifier
@@ -86,7 +94,7 @@ fun ProfileScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF261733),
+                        HabitTints.Plum,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -104,12 +112,12 @@ fun ProfileScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.streaks_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
                 Text(
-                    text = "Your profile",
+                    text = stringResource(R.string.profile_your_profile),
                     fontSize = 21.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -139,24 +147,24 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .size(96.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(ProfilePurple, ProfilePink))),
+                                    .background(Brush.linearGradient(listOf(HabitAccents.Purple, HabitAccents.Pink))),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Person,
-                                    contentDescription = "Avatar",
-                                    tint = Color.White,
+                                    contentDescription = stringResource(R.string.profile_avatar),
+                                    tint = HabitAccents.OnAccent,
                                     modifier = Modifier.size(54.dp),
                                 )
                             }
                             Text(
-                                text = "HabitWork user",
+                                text = stringResource(R.string.profile_habitwork_user),
                                 fontSize = 25.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                             Text(
-                                text = "Your progress, saved on this phone",
+                                text = stringResource(R.string.profile_your_progress_saved_on_this_phone),
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -178,34 +186,42 @@ fun ProfileScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
-                                    text = "About you",
+                                    text = stringResource(R.string.profile_about_you),
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 InfoLine(
                                     icon = Icons.Default.DateRange,
-                                    label = "Member since",
-                                    value = state.memberSinceLabel ?: "Just getting started",
-                                    accent = ProfileOrange,
+                                    label = stringResource(R.string.profile_member_since),
+                                    value = state.memberSinceLabel ?: stringResource(R.string.profile_just_getting_started),
+                                    accent = HabitAccents.Gold,
                                 )
                                 InfoLine(
                                     icon = Icons.Default.CheckCircle,
-                                    label = "Habits",
-                                    value = "${state.routineCount} routine · ${state.abstinenceCount} abstinence",
-                                    accent = ProfileGreen,
+                                    label = stringResource(R.string.home_habits),
+                                    value = stringResource(
+                        R.string.profile_habit_counts,
+                        state.routineCount,
+                        state.abstinenceCount,
+                    ),
+                                    accent = HabitAccents.Green,
                                 )
                                 InfoLine(
                                     icon = Icons.Default.LocalFireDepartment,
-                                    label = "Best current streak",
-                                    value = if (state.bestStreakDays == 1L) "1 day" else "${state.bestStreakDays} days",
-                                    accent = ProfileOrange,
+                                    label = stringResource(R.string.profile_best_current_streak),
+                                    value = pluralStringResource(
+                        R.plurals.profile_best_streak_days,
+                        state.bestStreakDays.toInt(),
+                        state.bestStreakDays,
+                    ),
+                                    accent = HabitAccents.Gold,
                                 )
                                 InfoLine(
                                     icon = Icons.Default.Lock,
-                                    label = "Privacy",
-                                    value = "All data stays on this phone. No account needed.",
-                                    accent = ProfilePurple,
+                                    label = stringResource(R.string.account_privacy),
+                                    value = stringResource(R.string.profile_local_data_note),
+                                    accent = HabitAccents.Purple,
                                 )
                             }
                         }
@@ -214,7 +230,7 @@ fun ProfileScreen(
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "Your snapshot",
+                                text = stringResource(R.string.profile_your_snapshot),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground,
@@ -226,16 +242,16 @@ fun ProfileScreen(
                             ) {
                                 ProfileStatTile(
                                     icon = Icons.Default.Checklist,
-                                    label = "Tasks done",
+                                    label = stringResource(R.string.profile_tasks_done),
                                     value = state.tasksDone.toString(),
-                                    colors = listOf(ProfileBlue, Color(0xFF22D3EE)),
+                                    colors = HabitGradients.BlueCyan,
                                     modifier = Modifier.weight(1f),
                                 )
                                 ProfileStatTile(
                                     icon = Icons.Default.PlayArrow,
-                                    label = "Focus sessions",
+                                    label = stringResource(R.string.profile_focus_sessions),
                                     value = state.focusSessionsCompleted.toString(),
-                                    colors = listOf(ProfilePurple, ProfilePink),
+                                    colors = listOf(HabitAccents.Purple, HabitAccents.Pink),
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -245,51 +261,104 @@ fun ProfileScreen(
                             ) {
                                 ProfileStatTile(
                                     icon = Icons.Default.Checklist,
-                                    label = "Open tasks",
+                                    label = stringResource(R.string.profile_open_tasks),
                                     value = state.tasksPending.toString(),
-                                    colors = listOf(ProfileOrange, Color(0xFFFFD166)),
+                                    colors = HabitGradients.GoldYellow,
                                     modifier = Modifier.weight(1f),
                                 )
                                 ProfileStatTile(
                                     icon = Icons.Default.LocalFireDepartment,
-                                    label = "Focus minutes",
+                                    label = stringResource(R.string.profile_focus_minutes),
                                     value = state.focusMinutesTotal.toString(),
-                                    colors = listOf(ProfileGreen, Color(0xFFA3E635)),
+                                    colors = HabitGradients.GreenLime,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                         }
                     }
 
+                    if (state.cloudRestoreAvailable) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ),
+                                border = BorderStroke(1.dp, HabitAccents.Blue.copy(alpha = 0.5f)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.profile_cloud_backup_found),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.profile_cloud_restore_note,
+                                            state.cloudRestoreLabel
+                                                ?: stringResource(R.string.profile_another_device),
+                                        ),
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    DuolingoButton(
+                                        text = stringResource(R.string.profile_restore_your_progress),
+                                        onClick = onOpenRestore,
+                                        leadingIcon = Icons.Default.Cloud,
+                                        containerColor = HabitAccents.Blue,
+                                        contentColor = HabitAccents.OnAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     item {
                         DuolingoButton(
-                            text = "Cloud backup",
+                            text = stringResource(R.string.account_cloud_backup),
                             onClick = onOpenBackup,
                             leadingIcon = Icons.Default.Cloud,
-                            containerColor = ProfileBlue,
-                            contentColor = Color.White,
+                            containerColor = HabitAccents.Blue,
+                            contentColor = HabitAccents.OnAccent,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
                     item {
                         DuolingoButton(
-                            text = "Open day review",
+                            text = stringResource(R.string.profile_settings),
+                            onClick = onOpenSettings,
+                            leadingIcon = Icons.Default.Settings,
+                            containerColor = HabitAccents.Purple,
+                            contentColor = HabitAccents.OnAccent,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    item {
+                        DuolingoButton(
+                            text = stringResource(R.string.profile_open_day_review),
                             onClick = onOpenReview,
                             leadingIcon = Icons.Default.Checklist,
-                            containerColor = ProfilePink,
-                            contentColor = Color.White,
+                            containerColor = HabitAccents.Pink,
+                            contentColor = HabitAccents.OnAccent,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
                     item {
                         DuolingoButton(
-                            text = "Open insights & achievements",
+                            text = stringResource(R.string.profile_open_insights_achievements),
                             onClick = onOpenAnalytics,
                             leadingIcon = Icons.Default.BarChart,
-                            containerColor = ProfilePurple,
-                            contentColor = Color.White,
+                            containerColor = HabitAccents.Purple,
+                            contentColor = HabitAccents.OnAccent,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -314,12 +383,12 @@ fun ProfileScreen(
                                     Icon(
                                         imageVector = Icons.Default.Settings,
                                         contentDescription = null,
-                                        tint = ProfileBlue,
+                                        tint = HabitAccents.Blue,
                                         modifier = Modifier.size(24.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "Account & Friends",
+                                        text = stringResource(R.string.profile_account_friends),
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -327,12 +396,9 @@ fun ProfileScreen(
                                     )
                                 }
                                 Text(
-                                    text = if (state.accountUsername != null) {
-                                        "Signed in as @${state.accountUsername}. Manage your account or find friends."
-                                    } else {
-                                        "No account yet. All local features work without one. " +
-                                            "Friends are in-app accounts; local Allies stay separate on this phone."
-                                    },
+                                    text = state.accountUsername?.let {
+                                        stringResource(R.string.profile_signed_in_note, it)
+                                    } ?: stringResource(R.string.profile_signed_out_note),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -341,11 +407,11 @@ fun ProfileScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     DuolingoButton(
-                                        text = "Account",
+                                        text = stringResource(R.string.account_account),
                                         onClick = onOpenAccount,
                                         leadingIcon = Icons.Default.Settings,
-                                        containerColor = ProfileBlue,
-                                        contentColor = Color.White,
+                                        containerColor = HabitAccents.Blue,
+                                        contentColor = HabitAccents.OnAccent,
                                         modifier = Modifier.weight(1f),
                                     )
                                     OutlinedButton(
@@ -359,7 +425,7 @@ fun ProfileScreen(
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text(text = "Friends", fontWeight = FontWeight.Bold)
+                                        Text(text = stringResource(R.string.account_friends), fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -386,12 +452,12 @@ fun ProfileScreen(
                                     Icon(
                                         imageVector = Icons.Default.Group,
                                         contentDescription = null,
-                                        tint = ProfilePink,
+                                        tint = HabitAccents.Pink,
                                         modifier = Modifier.size(24.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "Allies",
+                                        text = stringResource(R.string.contacts_allies),
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -399,22 +465,22 @@ fun ProfileScreen(
                                     )
                                     Surface(
                                         shape = CircleShape,
-                                        color = ProfilePink.copy(alpha = 0.18f),
+                                        color = HabitAccents.Pink.copy(alpha = 0.18f),
                                     ) {
                                         Text(
                                             text = state.allies.size.toString(),
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = ProfilePink,
+                                            color = HabitAccents.Pink,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                         )
                                     }
                                 }
                                 Text(
                                     text = if (state.allies.isEmpty()) {
-                                        "No allies yet. Add someone you trust to keep you accountable."
+                                        stringResource(R.string.profile_no_allies_title)
                                     } else {
-                                        "People who support your habits and check in with you."
+                                        stringResource(R.string.profile_no_allies_subtitle)
                                     },
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -424,10 +490,10 @@ fun ProfileScreen(
                                 }
                                 if (state.allies.size > 4) {
                                     Text(
-                                        text = "+${state.allies.size - 4} more allies",
+                                        text = stringResource(R.string.profile_more_allies, state.allies.size - 4),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = ProfilePink,
+                                        color = HabitAccents.Pink,
                                     )
                                 }
                                 Row(
@@ -435,11 +501,11 @@ fun ProfileScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     DuolingoButton(
-                                        text = "Add ally",
+                                        text = stringResource(R.string.contacts_add_ally),
                                         onClick = onAddAlly,
                                         leadingIcon = Icons.Default.PersonAdd,
-                                        containerColor = ProfilePink,
-                                        contentColor = Color.White,
+                                        containerColor = HabitAccents.Pink,
+                                        contentColor = HabitAccents.OnAccent,
                                         modifier = Modifier.weight(1f),
                                     )
                                     if (state.allies.isNotEmpty()) {
@@ -448,7 +514,7 @@ fun ProfileScreen(
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.weight(1f),
                                         ) {
-                                            Text(text = "Manage", fontWeight = FontWeight.Bold)
+                                            Text(text = stringResource(R.string.review_manage), fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -458,7 +524,7 @@ fun ProfileScreen(
 
                     item {
                         Text(
-                            text = "HabitWork keeps your routines, tasks and focus history together. Use the fire icon on Home to see all streaks, or add allies here for support.",
+                            text = stringResource(R.string.profile_habitwork_keeps_your_routines_tasks_and_focu),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -533,20 +599,20 @@ private fun ProfileStatTile(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.92f),
+                tint = HabitAccents.OnAccent.copy(alpha = 0.92f),
                 modifier = Modifier.size(21.dp),
             )
             Text(
                 text = value,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
+                color = HabitAccents.OnAccent,
             )
             Text(
                 text = label,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.92f),
+                color = HabitAccents.OnAccent.copy(alpha = 0.92f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -564,14 +630,14 @@ private fun AllyRow(ally: AllySummaryUi) {
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .background(ProfilePurple.copy(alpha = 0.2f), CircleShape),
+                .background(HabitAccents.Purple.copy(alpha = 0.2f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = ally.name.trim().take(1).uppercase().ifEmpty { "?" },
                 fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = ProfilePurple,
+                color = HabitAccents.Purple,
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -592,10 +658,14 @@ private fun AllyRow(ally: AllySummaryUi) {
             )
         }
         Text(
-            text = if (ally.sendDaily) "Daily check-in on" else "Check-in off",
+            text = if (ally.sendDaily) {
+                stringResource(R.string.profile_daily_check_in_on)
+            } else {
+                stringResource(R.string.profile_check_in_off)
+            },
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (ally.sendDaily) ProfileGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (ally.sendDaily) HabitAccents.Green else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

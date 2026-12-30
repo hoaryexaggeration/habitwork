@@ -7,6 +7,7 @@ enum class BackupErrorKind {
     TOO_LARGE,
     INVALID,
     CONFLICT,
+    IDEMPOTENCY_CONFLICT,
     NOT_FOUND,
     SERVER,
     UNKNOWN,
@@ -46,6 +47,46 @@ data class BackupDownload(
     val updatedAt: String,
     val deviceLabel: String?,
 )
+
+data class BackupTombstone(
+    val tableName: String,
+    val rowKey: String,
+    val deletedAtEpochMillis: Long,
+)
+
+enum class SyncQueueStatus {
+    PENDING,
+    RETRY,
+    CONFLICT,
+    SESSION_EXPIRED,
+}
+
+/** Durable upload job state. One queue row per phone. */
+data class SyncQueueState(
+    val userId: String,
+    val idempotencyKey: String,
+    val baseRevision: Int,
+    val attempts: Int = 0,
+    val nextAttemptAtMillis: Long = 0L,
+    val lastError: String? = null,
+    val status: SyncQueueStatus = SyncQueueStatus.PENDING,
+    val createdAtMillis: Long = 0L,
+    val updatedAtMillis: Long = 0L,
+)
+
+/** Exponential retry delay for failed sync uploads. */
+object SyncBackoff {
+    const val BASE_DELAY_MILLIS = 15_000L
+    const val MAX_DELAY_MILLIS = 300_000L
+
+    fun delayMillis(attempt: Int): Long {
+        var delay = BASE_DELAY_MILLIS
+        repeat((attempt - 1).coerceAtLeast(0)) {
+            delay = (delay * 2).coerceAtMost(MAX_DELAY_MILLIS)
+        }
+        return delay
+    }
+}
 
 data class BackupRestoreResult(
     val revision: Int,

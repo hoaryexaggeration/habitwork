@@ -1,5 +1,8 @@
 package com.habitwork.app.home.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -41,42 +43,51 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.data.db.TaskStatus
+import com.habitwork.app.domain.calendar.CalendarItemType
 import com.habitwork.app.domain.task.TaskPriority
 import com.habitwork.app.ui.components.pressBounce
+import com.habitwork.app.ui.motion.rememberReduceMotion
 import com.habitwork.app.util.DateUtils
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
+import com.habitwork.app.ui.theme.HabitGradients
 
-private val HomeWarm = Color(0xFFFFB703)
-private val HomeOrange = Color(0xFFFF7A1A)
-private val HomePink = Color(0xFFFF5C8A)
-private val HomeBlue = Color(0xFF4D8BFF)
-private val HomeCyan = Color(0xFF22D3EE)
-private val HomeGreen = Color(0xFF22C55E)
-private val HomeLime = Color(0xFFA3E635)
-private val HomePurple = Color(0xFFA77BFF)
 
 @Composable
 fun HomeScreen(
@@ -89,6 +100,30 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.clearMessage()
+    }
+
+    val checkedInMessage = stringResource(R.string.home_routine_checked_in)
+    val undoLabel = stringResource(R.string.home_undo)
+    val checkInUndo = state.checkInUndo
+    LaunchedEffect(checkInUndo) {
+        if (checkInUndo == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = checkedInMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoQuickCheckIn()
+        } else {
+            viewModel.dismissCheckInUndo()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -96,7 +131,7 @@ fun HomeScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1B1530),
+                        HabitTints.Violet,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -133,10 +168,10 @@ fun HomeScreen(
                                 ),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = HomeWarm,
+                                color = HabitAccents.Amber,
                             )
                             Text(
-                                text = "Your day at a glance",
+                                text = stringResource(R.string.home_your_day_at_a_glance),
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground,
@@ -150,27 +185,59 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             SummaryTile(
-                                title = "Routines",
+                                title = stringResource(R.string.home_routines),
                                 value = "${state.routineDoneToday}/${state.routineTotalToday}",
                                 icon = Icons.Default.CheckCircle,
-                                colors = listOf(HomeGreen, HomeLime),
+                                colors = listOf(HabitAccents.Green, HabitAccents.Lime),
                                 modifier = Modifier.weight(1f),
                             )
                             SummaryTile(
-                                title = "Tasks today",
+                                title = stringResource(R.string.home_tasks_today),
                                 value = "${state.todayTaskDone}/${state.todayTaskTotal}",
                                 icon = Icons.Default.CheckCircle,
-                                colors = listOf(HomeBlue, HomeCyan),
+                                colors = listOf(HabitAccents.Blue, HabitAccents.Cyan),
                                 modifier = Modifier.weight(1f),
                             )
                             SummaryTile(
-                                title = "High priority",
+                                title = stringResource(R.string.home_high_priority),
                                 value = state.highPriorityTasks.size.toString(),
                                 icon = Icons.Default.Flag,
-                                colors = listOf(HomePink, HomeOrange),
+                                colors = listOf(HabitAccents.Pink, HabitAccents.Orange),
                                 modifier = Modifier.weight(1f),
                             )
                         }
+                    }
+
+                    item {
+                        ReviewStatusCard(
+                            status = state.reviewStatus,
+                            onClick = onOpenReview,
+                        )
+                    }
+
+                    item {
+                        SectionHeader(
+                            title = stringResource(R.string.home_next_up),
+                            subtitle = if (state.nextItems.isEmpty()) {
+                                stringResource(R.string.home_nothing_scheduled)
+                            } else {
+                                pluralStringResource(
+                                    R.plurals.home_upcoming_items,
+                                    state.nextItems.size,
+                                    state.nextItems.size,
+                                )
+                            },
+                            actionLabel = stringResource(R.string.home_calendar),
+                            onAction = onOpenCalendar,
+                        )
+                    }
+
+                    item {
+                        NextUpCard(
+                            items = state.nextItems,
+                            today = state.today,
+                            onClick = onOpenCalendar,
+                        )
                     }
 
                     item {
@@ -179,13 +246,18 @@ fun HomeScreen(
 
                     item {
                         SectionHeader(
-                            title = "Routines",
+                            title = stringResource(R.string.home_routines),
                             subtitle = when {
-                                state.routineTotalToday == 0 && state.routines.isEmpty() -> "No routines yet"
-                                state.routineTotalToday == 0 -> "Rest day"
-                                else -> "${state.routineDoneToday} of ${state.routineTotalToday} done today"
+                                state.routineTotalToday == 0 && state.routines.isEmpty() ->
+                                    stringResource(R.string.home_no_routines_yet)
+                                state.routineTotalToday == 0 -> stringResource(R.string.home_rest_day)
+                                else -> stringResource(
+                                    R.string.home_routines_done_summary,
+                                    state.routineDoneToday,
+                                    state.routineTotalToday,
+                                )
                             },
-                            actionLabel = "See streaks",
+                            actionLabel = stringResource(R.string.home_see_streaks),
                             onAction = onOpenStreaks,
                         )
                     }
@@ -194,26 +266,34 @@ fun HomeScreen(
                         item {
                             EmptyHomeCard(
                                 icon = Icons.Default.LocalFireDepartment,
-                                title = "Build a routine",
-                                text = "Add a routine habit and see it here each day.",
-                                actionLabel = "Add routine",
+                                title = stringResource(R.string.home_build_a_routine),
+                                text = stringResource(R.string.home_add_a_routine_habit_and_see_it_here_each_day),
+                                actionLabel = stringResource(R.string.home_add_routine),
                                 onAction = onOpenStreaks,
                             )
                         }
                     } else {
                         items(state.routines.take(4), key = { "routine-${it.habitId}" }) { routine ->
-                            RoutineRow(routine = routine, onClick = onOpenStreaks)
+                            RoutineRow(
+                                routine = routine,
+                                onClick = onOpenStreaks,
+                                onCheckIn = { viewModel.quickCheckIn(routine.habitId) },
+                            )
                         }
                     }
 
                     item {
                         SectionHeader(
-                            title = "Tasks today",
+                            title = stringResource(R.string.home_tasks_today),
                             subtitle = when {
-                                state.todayTaskTotal == 0 -> "Nothing due today"
-                                else -> "${state.pendingTaskCount} open · ${state.overdueTaskCount} overdue"
+                                state.todayTaskTotal == 0 -> stringResource(R.string.home_nothing_due_today)
+                                else -> stringResource(
+                                    R.string.home_tasks_summary,
+                                    state.pendingTaskCount,
+                                    state.overdueTaskCount,
+                                )
                             },
-                            actionLabel = "Open planner",
+                            actionLabel = stringResource(R.string.home_open_planner),
                             onAction = onOpenPlanner,
                         )
                     }
@@ -222,9 +302,9 @@ fun HomeScreen(
                         item {
                             EmptyHomeCard(
                                 icon = Icons.Default.CheckCircle,
-                                title = "Clear day",
-                                text = "Add a task for today or check your planner.",
-                                actionLabel = "Open planner",
+                                title = stringResource(R.string.home_clear_day),
+                                text = stringResource(R.string.home_add_a_task_for_today_or_check_your_planner),
+                                actionLabel = stringResource(R.string.home_open_planner),
                                 onAction = onOpenPlanner,
                             )
                         }
@@ -232,7 +312,12 @@ fun HomeScreen(
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 state.todayTasks.take(4).forEach { task ->
-                                    TaskRow(task = task, today = state.today, onClick = onOpenPlanner)
+                                    TaskRow(
+                                        task = task,
+                                        today = state.today,
+                                        onClick = onOpenPlanner,
+                                        onToggleDone = { viewModel.toggleTaskDone(task.id) },
+                                    )
                                 }
                             }
                         }
@@ -240,13 +325,16 @@ fun HomeScreen(
 
                     item {
                         SectionHeader(
-                            title = "High priority",
+                            title = stringResource(R.string.home_high_priority),
                             subtitle = if (state.highPriorityTasks.isEmpty()) {
-                                "All clear"
+                                stringResource(R.string.home_all_clear)
                             } else {
-                                "${state.highPriorityTasks.size} waiting for you"
+                                stringResource(
+                                    R.string.home_waiting_tasks,
+                                    state.highPriorityTasks.size,
+                                )
                             },
-                            actionLabel = "Open planner",
+                            actionLabel = stringResource(R.string.home_open_planner),
                             onAction = onOpenPlanner,
                         )
                     }
@@ -255,20 +343,30 @@ fun HomeScreen(
                         item {
                             EmptyHomeCard(
                                 icon = Icons.Default.Flag,
-                                title = "No high priority tasks",
-                                text = "Important tasks will show here until you finish them.",
-                                actionLabel = "Add task",
+                                title = stringResource(R.string.home_no_high_priority_tasks),
+                                text = stringResource(R.string.home_important_tasks_will_show_here_until_you_fin),
+                                actionLabel = stringResource(R.string.home_add_task),
                                 onAction = onOpenPlanner,
                             )
                         }
                     } else {
                         items(state.highPriorityTasks.take(5), key = { "high-${it.id}" }) { task ->
-                            TaskRow(task = task, today = state.today, onClick = onOpenPlanner, highlight = true)
+                            TaskRow(
+                                task = task,
+                                today = state.today,
+                                onClick = onOpenPlanner,
+                                highlight = true,
+                                onToggleDone = { viewModel.toggleTaskDone(task.id) },
+                            )
                         }
                     }
                 }
             }
         }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -280,16 +378,37 @@ private fun HomeTopBar(
     onOpenCalendar: () -> Unit,
     onOpenReview: () -> Unit = {},
 ) {
-    val transition = rememberInfiniteTransition(label = "home_fire")
-    val fireScale by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "fireScale",
-    )
+    val reduceMotion = rememberReduceMotion()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> resumed = true
+                Lifecycle.Event.ON_PAUSE -> resumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val fireScale: Float = if (!reduceMotion && resumed) {
+        val transition = rememberInfiniteTransition(label = "home_fire")
+        val animatedScale by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 700),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "fireScale",
+        )
+        animatedScale
+    } else {
+        1f
+    }
 
     Row(
         modifier = Modifier
@@ -309,110 +428,107 @@ private fun HomeTopBar(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(HomePurple, HomePink))),
+                    .background(Brush.linearGradient(listOf(HabitAccents.Purple, HabitAccents.Pink))),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.Person,
-                    contentDescription = "Profile",
-                    tint = Color.White,
+                    contentDescription = stringResource(R.string.home_profile),
+                    tint = HabitAccents.OnAccent,
                     modifier = Modifier.size(28.dp),
                 )
             }
         }
         Spacer(Modifier.weight(1f))
-        Surface(
+        HomeTopBarAction(
+            label = stringResource(R.string.home_review),
+            icon = Icons.Default.Checklist,
+            colors = listOf(HabitAccents.Purple, HabitAccents.Pink),
             onClick = onOpenReview,
-            shape = CircleShape,
-            color = Color.Transparent,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(HomePurple, HomePink))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Checklist,
-                    contentDescription = "Day Review",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Surface(
+        )
+        Spacer(Modifier.width(6.dp))
+        HomeTopBarAction(
+            label = stringResource(R.string.home_calendar),
+            icon = Icons.Default.DateRange,
+            colors = listOf(HabitAccents.Green, HabitAccents.Cyan),
             onClick = onOpenCalendar,
-            shape = CircleShape,
+        )
+        Spacer(Modifier.width(6.dp))
+        Surface(
+            onClick = onOpenStreaks,
+            shape = RoundedCornerShape(50),
             color = Color.Transparent,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape),
+            modifier = Modifier.clip(RoundedCornerShape(50)),
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(HomeGreen, HomeCyan))),
-                contentAlignment = Alignment.Center,
+                    .background(Brush.linearGradient(listOf(HabitAccents.Amber, HabitAccents.Orange)))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.DateRange,
-                    contentDescription = "Calendar",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    imageVector = Icons.Default.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = HabitAccents.OnAccent,
+                    modifier = Modifier
+                        .size(15.dp)
+                        .graphicsLayer {
+                            scaleX = fireScale
+                            scaleY = fireScale
+                        },
+                )
+                Text(
+                    text = if (streakCount > 0) {
+                        stringResource(R.string.home_habits_with_count, streakCount.coerceAtMost(99))
+                    } else {
+                        stringResource(R.string.home_habits)
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = HabitAccents.OnAccent,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Box {
-            Surface(
-                onClick = onOpenStreaks,
-                shape = CircleShape,
-                color = Color.Transparent,
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Brush.linearGradient(listOf(HomeWarm, HomeOrange))),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.LocalFireDepartment,
-                        contentDescription = "Streaks",
-                        tint = Color.White,
-                        modifier = Modifier
-                            .size(27.dp)
-                            .graphicsLayer {
-                                scaleX = fireScale
-                                scaleY = fireScale
-                            },
-                    )
-                }
-            }
-            if (streakCount > 0) {
-                Surface(
-                    shape = CircleShape,
-                    color = HomePink,
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.background),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 4.dp, y = (-4).dp),
-                ) {
-                    Text(
-                        text = streakCount.coerceAtMost(99).toString(),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-            }
+    }
+}
+
+@Composable
+private fun HomeTopBarAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    colors: List<Color>,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = Color.Transparent,
+        modifier = Modifier.clip(RoundedCornerShape(50)),
+    ) {
+        Row(
+            modifier = Modifier
+                .background(Brush.linearGradient(colors))
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = HabitAccents.OnAccent,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = HabitAccents.OnAccent,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }
@@ -434,12 +550,7 @@ private fun AnalyticsEntryCard(onClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFF3B2A6B),
-                            Color(0xFF2A1F4D),
-                        )
-                    )
+                    Brush.horizontalGradient(HabitGradients.HomeHighlight)
                 )
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -448,33 +559,33 @@ private fun AnalyticsEntryCard(onClick: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .background(Brush.linearGradient(listOf(HomePurple, HomePink)), CircleShape),
+                    .background(Brush.linearGradient(listOf(HabitAccents.Purple, HabitAccents.Pink)), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.BarChart,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = HabitAccents.OnAccent,
                     modifier = Modifier.size(21.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Insights & achievements",
+                    text = stringResource(R.string.home_insights_achievements),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    color = HabitAccents.OnAccent,
                 )
                 Text(
-                    text = "Mood, habits, focus and real streaks",
+                    text = stringResource(R.string.home_mood_habits_focus_and_real_streaks),
                     fontSize = 11.sp,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = HabitAccents.OnAccent.copy(alpha = 0.85f),
                 )
             }
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
+                tint = HabitAccents.OnAccent.copy(alpha = 0.9f),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -499,21 +610,21 @@ private fun SummaryTile(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.92f),
+                tint = HabitAccents.OnAccent.copy(alpha = 0.92f),
                 modifier = Modifier.size(20.dp),
             )
             Text(
                 text = value,
                 fontSize = 21.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
+                color = HabitAccents.OnAccent,
                 maxLines = 1,
             )
             Text(
                 text = title,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.9f),
+                color = HabitAccents.OnAccent.copy(alpha = 0.9f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -565,18 +676,19 @@ private fun SectionHeader(
 private fun RoutineRow(
     routine: RoutineSummaryUi,
     onClick: () -> Unit,
+    onCheckIn: () -> Unit,
 ) {
     val done = routine.completedToday
     val due = routine.scheduledToday && !routine.completedToday
     val accent = when {
-        done -> HomeGreen
-        due -> HomeWarm
+        done -> HabitAccents.Green
+        due -> HabitAccents.Amber
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val status = when {
-        done -> "Done today"
-        due -> "Due today"
-        else -> "Rest day"
+        done -> stringResource(R.string.home_done_today)
+        due -> stringResource(R.string.home_due_today)
+        else -> stringResource(R.string.home_rest_day)
     }
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -632,14 +744,24 @@ private fun RoutineRow(
                     Icon(
                         imageVector = Icons.Default.LocalFireDepartment,
                         contentDescription = null,
-                        tint = HomeOrange,
+                        tint = HabitAccents.Orange,
                         modifier = Modifier.size(17.dp),
                     )
                     Text(
-                        text = "${routine.currentStreakDays}d",
+                        text = stringResource(R.string.home_streak_days_short, routine.currentStreakDays),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = HomeWarm,
+                        color = HabitAccents.Amber,
+                    )
+                }
+            }
+            if (routine.scheduledToday && !routine.completedToday) {
+                IconButton(onClick = onCheckIn) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = stringResource(R.string.home_check_in_habit, routine.name),
+                        tint = HabitAccents.Green,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -653,6 +775,7 @@ private fun TaskRow(
     today: LocalDate,
     onClick: () -> Unit,
     highlight: Boolean = false,
+    onToggleDone: () -> Unit,
 ) {
     val done = task.status == TaskStatus.DONE
     val skipped = task.status == TaskStatus.SKIPPED
@@ -662,21 +785,21 @@ private fun TaskRow(
         else -> Icons.Default.RadioButtonUnchecked
     }
     val statusColor = when {
-        done -> HomeGreen
+        done -> HabitAccents.Green
         skipped -> MaterialTheme.colorScheme.onSurfaceVariant
-        task.overdue -> HomePink
-        task.priority == TaskPriority.HIGH -> HomeOrange
-        else -> HomeBlue
+        task.overdue -> HabitAccents.Pink
+        task.priority == TaskPriority.HIGH -> HabitAccents.Orange
+        else -> HabitAccents.Blue
     }
     val statusText = when {
-        done -> "Done"
-        skipped -> "Skipped"
+        done -> stringResource(R.string.home_task_done)
+        skipped -> stringResource(R.string.home_task_skipped)
         else -> taskDueLabel(task, today)
     }
     val container = if (highlight) {
         Brush.horizontalGradient(
             listOf(
-                HomePink.copy(alpha = 0.16f),
+                HabitAccents.Pink.copy(alpha = 0.16f),
                 MaterialTheme.colorScheme.surfaceContainerHigh,
             )
         )
@@ -701,7 +824,7 @@ private fun TaskRow(
         color = Color.Transparent,
         border = BorderStroke(
             width = 1.dp,
-            color = if (highlight) HomePink.copy(alpha = 0.35f)
+            color = if (highlight) HabitAccents.Pink.copy(alpha = 0.35f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
         ),
     ) {
@@ -735,8 +858,8 @@ private fun TaskRow(
                     if (task.priority == TaskPriority.HIGH && !done && !skipped) {
                         Icon(
                             imageVector = Icons.Default.Flag,
-                            contentDescription = "High priority",
-                            tint = HomePink,
+                            contentDescription = stringResource(R.string.home_high_priority),
+                            tint = HabitAccents.Pink,
                             modifier = Modifier.size(13.dp),
                         )
                     }
@@ -744,9 +867,94 @@ private fun TaskRow(
                         text = statusText,
                         fontSize = 12.sp,
                         fontWeight = if (task.overdue && !done) FontWeight.Bold else FontWeight.Medium,
-                        color = if (task.overdue && !done) HomePink else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (task.overdue && !done) HabitAccents.Pink else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            if (task.status == TaskStatus.SKIPPED) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(20.dp),
+                )
+            } else {
+                IconButton(onClick = onToggleDone) {
+                    Icon(
+                        imageVector = if (done) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                        contentDescription = if (done) {
+                            stringResource(R.string.home_reopen_task, task.title)
+                        } else {
+                            stringResource(R.string.home_mark_task_done, task.title)
+                        },
+                        tint = if (done) HabitAccents.Green else HabitAccents.Blue,
+                        modifier = Modifier.size(23.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewStatusCard(
+    status: ReviewStatus,
+    onClick: () -> Unit,
+) {
+    val done = status == ReviewStatus.DONE
+    val accent = if (done) HabitAccents.Green else HabitAccents.Purple
+    val title = when (status) {
+        ReviewStatus.DONE -> stringResource(R.string.home_review_complete_title)
+        ReviewStatus.PENDING -> stringResource(R.string.home_review_pending_title)
+        ReviewStatus.NONE -> stringResource(R.string.home_start_review_title)
+    }
+    val subtitle = when (status) {
+        ReviewStatus.DONE -> stringResource(R.string.home_review_complete_subtitle)
+        ReviewStatus.PENDING -> stringResource(R.string.home_review_pending_subtitle)
+        ReviewStatus.NONE -> stringResource(R.string.home_start_review_subtitle)
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressBounce(interactionSource),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(accent.copy(alpha = 0.18f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (done) Icons.Default.CheckCircle else Icons.Default.Checklist,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Icon(
                 imageVector = Icons.Default.ChevronRight,
@@ -756,6 +964,123 @@ private fun TaskRow(
             )
         }
     }
+}
+
+@Composable
+private fun NextUpCard(
+    items: List<NextCalendarItemUi>,
+    today: LocalDate,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressBounce(interactionSource),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+    ) {
+        if (items.isEmpty()) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DateRange,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = stringResource(R.string.home_no_upcoming_events_or_tasks_in_the_next_few),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                items.forEach { item ->
+                    NextUpRow(item = item, today = today)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextUpRow(
+    item: NextCalendarItemUi,
+    today: LocalDate,
+) {
+    val accent = when (item.itemType) {
+        CalendarItemType.EVENT -> HabitAccents.Purple
+        CalendarItemType.TIME_BLOCK -> HabitAccents.Blue
+        CalendarItemType.TASK -> HabitAccents.Amber
+        CalendarItemType.HABIT -> HabitAccents.Green
+        CalendarItemType.FOCUS -> HabitAccents.Pink
+    }
+    val day = DateUtils.parseDayKey(item.startDayKey)
+    val dayLabel = when (day) {
+        today -> stringResource(R.string.home_today)
+        today.plusDays(1) -> stringResource(R.string.home_tomorrow)
+        else -> DateUtils.formatDayKey(item.startDayKey)
+    }
+    val timeLabel = if (item.allDay) {
+        stringResource(R.string.home_all_day)
+    } else {
+        DateUtils.formatTime(item.startHour ?: 0, item.startMinute ?: 0)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(accent, CircleShape),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = item.title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(
+                    R.string.home_next_item_meta,
+                    dayLabel,
+                    timeLabel,
+                    calendarTypeLabel(item.itemType),
+                ),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun calendarTypeLabel(type: CalendarItemType): String = when (type) {
+    CalendarItemType.EVENT -> stringResource(R.string.home_calendar_event)
+    CalendarItemType.TIME_BLOCK -> stringResource(R.string.home_calendar_time_block)
+    CalendarItemType.TASK -> stringResource(R.string.home_calendar_task)
+    CalendarItemType.HABIT -> stringResource(R.string.home_calendar_habit)
+    CalendarItemType.FOCUS -> stringResource(R.string.home_calendar_focus)
 }
 
 @Composable
@@ -811,17 +1136,26 @@ private fun EmptyHomeCard(
     }
 }
 
+@Composable
 private fun taskDueLabel(task: HomeTaskUi, today: LocalDate): String {
     val day = DateUtils.parseDayKey(task.dayKey)
     val time = if (task.hour != null && task.minute != null) {
-        " · ${DateUtils.formatTime(task.hour, task.minute)}"
+        stringResource(R.string.home_task_time_suffix, DateUtils.formatTime(task.hour, task.minute))
     } else {
         ""
     }
     return when {
-        task.overdue -> "Overdue · ${DateUtils.formatDayKey(task.dayKey)}$time"
-        day == today -> "Today$time"
-        day == today.plusDays(1) -> "Tomorrow$time"
-        else -> "${DateUtils.formatDayKey(task.dayKey)}$time"
+        task.overdue -> stringResource(
+            R.string.home_task_overdue,
+            DateUtils.formatDayKey(task.dayKey),
+            time,
+        )
+        day == today -> stringResource(R.string.home_task_due_today, time)
+        day == today.plusDays(1) -> stringResource(R.string.home_task_due_tomorrow, time)
+        else -> stringResource(
+            R.string.home_task_due_on,
+            DateUtils.formatDayKey(task.dayKey),
+            time,
+        )
     }
 }

@@ -13,8 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.habitwork.app.R
 
 /** Small 24-hour time picker shared by the habit, planner and ally dialogs. */
 @Composable
@@ -32,13 +34,13 @@ fun TimePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pick a time") },
+        title = { Text(stringResource(R.string.time_picker_title)) },
         text = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = hourText,
                     onValueChange = { value -> hourText = value.filter { it.isDigit() }.take(2) },
-                    label = { Text("Hour") },
+                    label = { Text(stringResource(R.string.time_picker_hour)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
@@ -46,7 +48,7 @@ fun TimePickerDialog(
                 OutlinedTextField(
                     value = minuteText,
                     onValueChange = { value -> minuteText = value.filter { it.isDigit() }.take(2) },
-                    label = { Text("Minute") },
+                    label = { Text(stringResource(R.string.time_picker_minute)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
@@ -64,11 +66,11 @@ fun TimePickerDialog(
                 },
                 enabled = isValid
             ) {
-                Text("OK")
+                Text(stringResource(R.string.time_picker_ok))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.time_picker_cancel)) }
         }
     )
 }

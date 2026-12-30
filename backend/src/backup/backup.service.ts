@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   backupChanged,
+  backupIdempotencyConflict,
   backupInvalid,
   backupNotFound,
   backupTooLarge,
@@ -32,6 +33,7 @@ export const BACKUP_TABLES = [
 const ALLOWED_TABLES = new Set<string>([
   ...BACKUP_TABLES,
   'habit_recurrences',
+  'focus_presets',
 ]);
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const SUPPORTED_SCHEMA_VERSION = 1;
@@ -122,6 +124,34 @@ export class BackupService {
         throw backupInvalid(`Backup is missing table: ${required}.`);
       }
     }
+    if ('tombstones' in root && root.tombstones !== undefined) {
+      const tombstones = root.tombstones;
+      if (!Array.isArray(tombstones)) {
+        throw backupInvalid('tombstones must be an array.');
+      }
+      for (const item of tombstones) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) {
+          throw backupInvalid('Each tombstone must be an object.');
+        }
+        const tombstone = item as Record<string, unknown>;
+        if (typeof tombstone.tableName !== 'string' || tombstone.tableName.trim() === '') {
+          throw backupInvalid('Tombstone tableName must be a non-empty string.');
+        }
+        if (!ALLOWED_TABLES.has(tombstone.tableName)) {
+          throw backupInvalid(`Unknown table in tombstones: ${tombstone.tableName}.`);
+        }
+        if (typeof tombstone.rowKey !== 'string' || tombstone.rowKey.trim() === '') {
+          throw backupInvalid('Tombstone rowKey must be a non-empty string.');
+        }
+        if (
+          typeof tombstone.deletedAtEpochMillis !== 'number' ||
+          !Number.isInteger(tombstone.deletedAtEpochMillis) ||
+          tombstone.deletedAtEpochMillis < 0
+        ) {
+          throw backupInvalid('Tombstone deletedAtEpochMillis must be a non-negative integer.');
+        }
+      }
+    }
     const appVersion =
       typeof root.appVersion === 'string' && root.appVersion.trim().length > 0
         ? root.appVersion.trim().slice(0, 64)
@@ -134,6 +164,7 @@ export class BackupService {
     rawBody: Buffer | undefined,
     baseRevisionHeader: string | undefined,
     deviceLabelHeader: string | undefined,
+    idempotencyKeyHeader?: string,
   ) {
     const raw = rawBody ?? Buffer.alloc(0);
     if (raw.length > MAX_BACKUP_BYTES) {
@@ -144,9 +175,16 @@ export class BackupService {
     const sha256 = createHash('sha256').update(raw).digest('hex');
     const payload = new Uint8Array(raw);
     const deviceLabel = deviceLabelHeader?.trim() ? deviceLabelHeader.trim().slice(0, 100) : null;
+    const idempotencyKey = idempotencyKeyHeader?.trim() || null;
 
     const result = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.backupSnapshot.findUnique({ where: { userId } });
+      if (existing && idempotencyKey && existing.lastIdempotencyKey === idempotencyKey) {
+        if (existing.payloadSha256 === sha256) {
+          return existing;
+        }
+        throw backupIdempotencyConflict();
+      }
       const currentRevision = existing?.revision ?? 0;
       if (currentRevision !== baseRevision) {
         throw backupChanged(existing?.payloadSha256 ?? '', currentRevision);
@@ -162,6 +200,8 @@ export class BackupService {
           payloadSha256: sha256,
           sizeBytes: raw.length,
           deviceLabel,
+          lastIdempotencyKey: idempotencyKey,
+          lastIdempotencySha256: idempotencyKey ? sha256 : null,
         },
         create: {
           userId,
@@ -172,6 +212,8 @@ export class BackupService {
           payloadSha256: sha256,
           sizeBytes: raw.length,
           deviceLabel,
+          lastIdempotencyKey: idempotencyKey,
+          lastIdempotencySha256: idempotencyKey ? sha256 : null,
         },
       });
       return row;

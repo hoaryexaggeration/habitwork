@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.Flow
 
 class HabitRepository(private val db: AppDatabase) : com.habitwork.app.domain.repository.HabitRepository {
 
-    override val allHabits: Flow<List<HabitEntity>> = db.habitDao().observeAll()
+    override val allHabits: Flow<List<HabitEntity>> = db.habitDao().observeActive()
+
+    override val archivedHabits: Flow<List<HabitEntity>> = db.habitDao().observeArchived()
 
     override suspend fun getHabit(id: Long): HabitEntity? = db.habitDao().byId(id)
 

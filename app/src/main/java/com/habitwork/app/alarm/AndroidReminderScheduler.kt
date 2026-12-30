@@ -95,7 +95,7 @@ class AndroidReminderScheduler(
         for (entity in reminders) {
             val reminder = entity.toHabitReminder()
             val habit = habits[reminder.habitId]
-            val active = habit != null && habit.state == HabitState.ACTIVE && reminder.enabled
+            val active = habit != null && habit.state == HabitState.ACTIVE && !habit.archived && reminder.enabled
             cancelMainPendingIntent(reminder.id)
             if (active) {
                 schedule(reminder, habit!!.name)

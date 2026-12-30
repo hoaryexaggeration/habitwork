@@ -454,6 +454,76 @@ object Migrations {
         }
     }
 
+    /**
+     * Version 12 to version 13: add sync outbox, queue, tombstones and control
+     * tables. Existing rows and tables stay unchanged. Triggers fill the outbox
+     * only while capture is enabled (sync is ON).
+     */
+    val MIGRATION_12_13: Migration = object : Migration(12, 13) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sync_outbox` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`eventId` TEXT NOT NULL, " +
+                    "`tableName` TEXT NOT NULL, " +
+                    "`rowKey` TEXT NOT NULL, " +
+                    "`operation` TEXT NOT NULL, " +
+                    "`occurredAtEpochMillis` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_outbox_eventId` " +
+                    "ON `sync_outbox` (`eventId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sync_outbox_occurredAtEpochMillis` " +
+                    "ON `sync_outbox` (`occurredAtEpochMillis`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sync_queue` (" +
+                    "`id` INTEGER NOT NULL, " +
+                    "`userId` TEXT NOT NULL, " +
+                    "`idempotencyKey` TEXT NOT NULL, " +
+                    "`baseRevision` INTEGER NOT NULL, " +
+                    "`payloadSha256` TEXT, " +
+                    "`attempts` INTEGER NOT NULL, " +
+                    "`nextAttemptAtEpochMillis` INTEGER NOT NULL, " +
+                    "`lastError` TEXT, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                    "`updatedAtEpochMillis` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sync_tombstones` (" +
+                    "`tableName` TEXT NOT NULL, " +
+                    "`rowKey` TEXT NOT NULL, " +
+                    "`deletedAtEpochMillis` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`tableName`, `rowKey`))"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sync_control` (" +
+                    "`id` INTEGER NOT NULL, " +
+                    "`captureEnabled` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))"
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO `sync_control` (`id`, `captureEnabled`) VALUES (1, 0)"
+            )
+            SyncTriggers.install(db)
+        }
+    }
+
+    /**
+     * Version 13 to version 14: add habit archive fields. Existing habits stay
+     * active and keep all values; new columns default to not archived.
+     */
+    val MIGRATION_13_14: Migration = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `habits` ADD COLUMN `archived` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `habits` ADD COLUMN `archivedAtEpochMillis` INTEGER")
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -466,5 +536,7 @@ object Migrations {
         MIGRATION_9_10,
         MIGRATION_10_11,
         MIGRATION_11_12,
+        MIGRATION_12_13,
+        MIGRATION_13_14,
     )
 }

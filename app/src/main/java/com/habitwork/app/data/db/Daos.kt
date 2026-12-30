@@ -14,6 +14,12 @@ interface HabitDao {
     @Query("SELECT * FROM habits ORDER BY id DESC")
     fun observeAll(): Flow<List<HabitEntity>>
 
+    @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY id DESC")
+    fun observeActive(): Flow<List<HabitEntity>>
+
+    @Query("SELECT * FROM habits WHERE archived = 1 ORDER BY archivedAtEpochMillis DESC, id DESC")
+    fun observeArchived(): Flow<List<HabitEntity>>
+
     @Query("SELECT * FROM habits WHERE id = :id")
     suspend fun byId(id: Long): HabitEntity?
 

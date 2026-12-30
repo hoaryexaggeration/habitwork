@@ -80,6 +80,8 @@ object JournalPrivacy {
         "Journal entries stay on this phone. They are never added to tasks, " +
             "calendar events or ally messages."
 
+    const val UNDECRYPTABLE_NOTE = "This journal entry cannot be read on this device."
+
     const val DEFAULT_HIDE_PREVIEWS = true
     const val DEFAULT_TEMPLATES_SEEDED = false
 

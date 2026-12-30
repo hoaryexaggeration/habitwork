@@ -39,6 +39,12 @@ interface SocialRepository {
     suspend fun login(email: String, password: String): UserProfile
     suspend fun logout()
 
+    /** Sends a 6-digit reset code if the account exists. Never reveals whether it exists. */
+    suspend fun requestPasswordReset(email: String)
+
+    /** Sets a new password with the emailed code. The server revokes all sessions. */
+    suspend fun resetPassword(email: String, code: String, newPassword: String)
+
     suspend fun getMe(): AccountSnapshot
     suspend fun updateProfile(
         displayName: String? = null,

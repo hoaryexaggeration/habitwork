@@ -1,5 +1,7 @@
 package com.habitwork.app.social.ui
 
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,12 +60,9 @@ import com.habitwork.app.domain.social.ChallengeMember
 import com.habitwork.app.domain.social.ChallengeMembership
 import com.habitwork.app.domain.social.ChallengeVisibility
 import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
 
-private val DetailBlue = Color(0xFF4D8BFF)
-private val DetailGreen = Color(0xFF22C55E)
-private val DetailOrange = Color(0xFFFF9F1C)
-private val DetailPink = Color(0xFFFF5C8A)
-private val DetailRed = Color(0xFFEF4444)
 
 @Composable
 fun ChallengeDetailScreen(
@@ -89,7 +88,7 @@ fun ChallengeDetailScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1B2238),
+                        HabitTints.Indigo,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -107,19 +106,19 @@ fun ChallengeDetailScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.streaks_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Challenge",
+                        text = stringResource(R.string.challenge_challenge),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "UTC days · check in for today or yesterday",
+                        text = stringResource(R.string.challenge_utc_days_check_in_for_today_or_yesterday),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -128,7 +127,7 @@ fun ChallengeDetailScreen(
                     IconButton(onClick = { viewModel.load() }) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh challenge",
+                            contentDescription = stringResource(R.string.challenge_refresh_challenge),
                             tint = MaterialTheme.colorScheme.onBackground,
                         )
                     }
@@ -149,16 +148,16 @@ fun ChallengeDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     DetailMessageCard(
-                        text = state.error ?: "Could not load this challenge.",
+                        text = state.error ?: stringResource(R.string.challenge_load_failed),
                         isError = true,
                         onDismiss = viewModel::clearError,
                     )
                     DuolingoButton(
-                        text = "Try again",
+                        text = stringResource(R.string.backup_upload_try_again),
                         onClick = { viewModel.load() },
                         leadingIcon = Icons.Default.Refresh,
-                        containerColor = DetailBlue,
-                        contentColor = Color.White,
+                        containerColor = HabitAccents.Blue,
+                        contentColor = HabitAccents.OnAccent,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -208,14 +207,14 @@ fun ChallengeDetailScreen(
                                 colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                 ),
-                                border = BorderStroke(1.dp, DetailOrange.copy(alpha = 0.7f)),
+                                border = BorderStroke(1.dp, HabitAccents.Gold.copy(alpha = 0.7f)),
                             ) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        text = "You were invited to this challenge.",
+                                        text = stringResource(R.string.challenge_you_were_invited_to_this_challenge),
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -225,13 +224,13 @@ fun ChallengeDetailScreen(
                                             enabled = !state.isBusy,
                                             shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier.weight(1f),
-                                        ) { Text("Accept") }
+                                        ) { Text(stringResource(R.string.challenge_accept)) }
                                         OutlinedButton(
                                             onClick = { viewModel.declineInvite(inviteId) },
                                             enabled = !state.isBusy,
                                             shape = RoundedCornerShape(12.dp),
                                             modifier = Modifier.weight(1f),
-                                        ) { Text("Decline") }
+                                        ) { Text(stringResource(R.string.challenge_decline)) }
                                     }
                                 }
                             }
@@ -244,16 +243,16 @@ fun ChallengeDetailScreen(
                         item {
                             if (detail.summary.isActive) {
                                 DuolingoButton(
-                                    text = "Join challenge",
+                                    text = stringResource(R.string.challenge_join_challenge),
                                     onClick = { viewModel.join() },
                                     leadingIcon = Icons.Default.PersonAdd,
-                                    containerColor = DetailBlue,
-                                    contentColor = Color.White,
+                                    containerColor = HabitAccents.Blue,
+                                    contentColor = HabitAccents.OnAccent,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             } else {
                                 DetailMessageCard(
-                                    text = "This challenge has ended.",
+                                    text = stringResource(R.string.challenge_this_challenge_has_ended),
                                     isError = false,
                                     onDismiss = null,
                                 )
@@ -276,12 +275,12 @@ fun ChallengeDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        text = "Invite a friend",
+                                        text = stringResource(R.string.challenge_invite_a_friend),
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "Only friends can be invited. Enter their username.",
+                                        text = stringResource(R.string.challenge_only_friends_can_be_invited_enter_their_user),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -294,7 +293,7 @@ fun ChallengeDetailScreen(
                                             value = inviteUsername,
                                             onValueChange = { inviteUsername = it },
                                             modifier = Modifier.weight(1f),
-                                            label = { Text("Username") },
+                                            label = { Text(stringResource(R.string.account_username)) },
                                             singleLine = true,
                                             shape = RoundedCornerShape(14.dp),
                                         )
@@ -305,7 +304,7 @@ fun ChallengeDetailScreen(
                                             },
                                             enabled = !state.isBusy && inviteUsername.isNotBlank(),
                                             shape = RoundedCornerShape(14.dp),
-                                        ) { Text("Invite") }
+                                        ) { Text(stringResource(R.string.challenge_invite)) }
                                     }
                                 }
                             }
@@ -320,7 +319,7 @@ fun ChallengeDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Members",
+                                text = stringResource(R.string.challenge_members),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -353,15 +352,15 @@ fun ChallengeDetailScreen(
                                     enabled = !state.isBusy,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.fillMaxWidth(),
-                                    border = BorderStroke(1.dp, DetailRed.copy(alpha = 0.7f)),
-                                ) { Text("Delete challenge", color = DetailRed, fontWeight = FontWeight.Bold) }
+                                    border = BorderStroke(1.dp, HabitAccents.Red.copy(alpha = 0.7f)),
+                                ) { Text(stringResource(R.string.challenge_delete_challenge), color = HabitAccents.Red, fontWeight = FontWeight.Bold) }
                             } else {
                                 OutlinedButton(
                                     onClick = { confirmLeave = true },
                                     enabled = !state.isBusy,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Leave challenge", fontWeight = FontWeight.Bold) }
+                                ) { Text(stringResource(R.string.challenge_leave_challenge), fontWeight = FontWeight.Bold) }
                             }
                         }
                     }
@@ -373,8 +372,8 @@ fun ChallengeDetailScreen(
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { if (!state.isBusy) confirmLeave = false },
-            title = { Text("Leave challenge?", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("Your check-ins and activity in this challenge will be removed.") },
+            title = { Text(stringResource(R.string.challenge_leave_challenge_2), fontWeight = FontWeight.ExtraBold) },
+            text = { Text(stringResource(R.string.challenge_your_check_ins_and_activity_in_this_challeng)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -382,10 +381,10 @@ fun ChallengeDetailScreen(
                         viewModel.leave()
                     },
                     enabled = !state.isBusy,
-                ) { Text("Leave", color = DetailRed, fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.challenge_leave), color = HabitAccents.Red, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLeave = false }, enabled = !state.isBusy) { Text("Cancel") }
+                TextButton(onClick = { confirmLeave = false }, enabled = !state.isBusy) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
@@ -393,8 +392,8 @@ fun ChallengeDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { if (!state.isBusy) confirmDelete = false },
-            title = { Text("Delete challenge?", fontWeight = FontWeight.ExtraBold) },
-            text = { Text("This removes the challenge, all members and all check-ins.") },
+            title = { Text(stringResource(R.string.challenge_delete_challenge_2), fontWeight = FontWeight.ExtraBold) },
+            text = { Text(stringResource(R.string.challenge_this_removes_the_challenge_all_members_and_a)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -402,10 +401,10 @@ fun ChallengeDetailScreen(
                         viewModel.delete()
                     },
                     enabled = !state.isBusy,
-                ) { Text("Delete", color = DetailRed, fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.streaks_delete), color = HabitAccents.Red, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }, enabled = !state.isBusy) { Text("Cancel") }
+                TextButton(onClick = { confirmDelete = false }, enabled = !state.isBusy) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
@@ -433,7 +432,7 @@ private fun DetailMessageCard(text: String, isError: Boolean, onDismiss: (() -> 
                 modifier = Modifier.weight(1f),
             )
             if (onDismiss != null) {
-                TextButton(onClick = onDismiss) { Text("Dismiss", fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.challenge_dismiss), fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -446,7 +445,7 @@ private fun ChallengeSummaryCard(detail: ChallengeDetail) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        border = BorderStroke(1.dp, DetailOrange.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, HabitAccents.Gold.copy(alpha = 0.55f)),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -456,7 +455,7 @@ private fun ChallengeSummaryCard(detail: ChallengeDetail) {
                 Icon(
                     imageVector = Icons.Default.EmojiEvents,
                     contentDescription = null,
-                    tint = DetailOrange,
+                    tint = HabitAccents.Gold,
                     modifier = Modifier.size(24.dp),
                 )
                 Spacer(Modifier.width(8.dp))
@@ -468,10 +467,14 @@ private fun ChallengeSummaryCard(detail: ChallengeDetail) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = if (summary.isActive) "Active" else "Ended",
+                    text = if (summary.isActive) {
+                        stringResource(R.string.common_active)
+                    } else {
+                        stringResource(R.string.common_ended)
+                    },
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (summary.isActive) DetailGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (summary.isActive) HabitAccents.Green else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (!summary.description.isNullOrBlank()) {
@@ -482,19 +485,28 @@ private fun ChallengeSummaryCard(detail: ChallengeDetail) {
                 )
             }
             Text(
-                text = "${summary.visibility.label} · ${summary.startDay} to ${summary.endDay} " +
-                    "(${summary.durationDays} days, UTC)",
+                text = stringResource(
+                    R.string.challenge_meta_line,
+                    summary.visibility.label,
+                    summary.startDay,
+                    summary.endDay,
+                    summary.durationDays,
+                ),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryStat("Group streak", "${summary.groupStreak}d", DetailOrange)
-                SummaryStat("Best group", "${detail.bestGroupStreak}d", DetailBlue)
-                SummaryStat("Your streak", "${summary.myPersonalStreak}d", DetailGreen)
+                SummaryStat(stringResource(R.string.challenge_group_streak), "${summary.groupStreak}d", HabitAccents.Gold)
+                SummaryStat(stringResource(R.string.challenge_best_group), "${detail.bestGroupStreak}d", HabitAccents.Blue)
+                SummaryStat(stringResource(R.string.challenge_your_streak), "${summary.myPersonalStreak}d", HabitAccents.Green)
             }
             if (detail.myMembership == ChallengeMembership.ACTIVE) {
                 Text(
-                    text = "Checked in ${summary.myCheckedDays.size} of ${summary.durationDays} days.",
+                    text = stringResource(
+                        R.string.challenge_checked_in_of_days,
+                        summary.myCheckedDays.size,
+                        summary.durationDays,
+                    ),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -544,38 +556,38 @@ private fun CheckInCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        border = BorderStroke(1.dp, DetailGreen.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, HabitAccents.Green.copy(alpha = 0.5f)),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Daily check-in",
+                text = stringResource(R.string.challenge_daily_check_in),
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Check in for today or yesterday in UTC. You can check in once per day. " +
-                    "The server calculates streaks.",
+                text = stringResource(R.string.challenge_check_in_for_today_or_yesterday_in_utc_you_c) +
+                    stringResource(R.string.challenge_server_streaks_note),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (canToday) {
                 DuolingoButton(
-                    text = "Check in for today ($today)",
+                    text = stringResource(R.string.challenge_check_in_today, today),
                     onClick = { onCheckIn(today) },
-                    containerColor = DetailGreen,
-                    contentColor = Color.White,
+                    containerColor = HabitAccents.Green,
+                    contentColor = HabitAccents.OnAccent,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
                 )
             } else if (checkedToday) {
                 Text(
-                    text = "Checked in for today ($today).",
+                    text = stringResource(R.string.challenge_checked_in_today, today),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DetailGreen,
+                    color = HabitAccents.Green,
                 )
             }
             if (canYesterday) {
@@ -584,23 +596,23 @@ private fun CheckInCard(
                     enabled = !busy,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Check in for yesterday ($yesterday)", fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.challenge_check_in_yesterday, yesterday), fontWeight = FontWeight.Bold) }
             } else if (checkedYesterday) {
                 Text(
-                    text = "Checked in for yesterday ($yesterday).",
+                    text = stringResource(R.string.challenge_checked_in_yesterday, yesterday),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (!summary.isActive) {
                 Text(
-                    text = "This challenge has ended.",
+                    text = stringResource(R.string.challenge_this_challenge_has_ended),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else if (!canToday && !canYesterday && !checkedToday && !checkedYesterday) {
                 Text(
-                    text = "No check-in is open right now.",
+                    text = stringResource(R.string.challenge_no_check_in_is_open_right_now),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -630,14 +642,14 @@ private fun MemberCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (member.isCreator) DetailOrange.copy(alpha = 0.25f) else DetailBlue.copy(alpha = 0.25f)),
+                    .background(if (member.isCreator) HabitAccents.Gold.copy(alpha = 0.25f) else HabitAccents.Blue.copy(alpha = 0.25f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = member.avatarInitials.ifBlank { "?" },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (member.isCreator) DetailOrange else DetailBlue,
+                    color = if (member.isCreator) HabitAccents.Gold else HabitAccents.Blue,
                 )
             }
             Spacer(Modifier.width(10.dp))
@@ -654,21 +666,25 @@ private fun MemberCard(
                     if (member.isCreator) {
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Creator",
+                            text = stringResource(R.string.challenge_creator),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DetailOrange,
+                            color = HabitAccents.Gold,
                         )
                     }
                 }
                 Text(
-                    text = "@${member.username}",
+                    text = stringResource(R.string.common_handle, member.username),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Personal streak ${member.personalStreak}d · Best ${member.bestPersonalStreak}d" +
-                        if (member.checkedToday) " · Checked in today" else "",
+                    text = stringResource(
+                        R.string.challenge_member_streak_line,
+                        member.personalStreak,
+                        member.bestPersonalStreak,
+                        if (member.checkedToday) stringResource(R.string.challenge_checked_in_today_suffix) else "",
+                    ),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -679,7 +695,7 @@ private fun MemberCard(
                     enabled = !busy,
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                ) { Text(if (busy) "..." else "Nudge", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(if (busy) "..." else stringResource(R.string.common_nudge), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }

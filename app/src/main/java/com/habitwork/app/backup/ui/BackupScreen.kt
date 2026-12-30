@@ -1,5 +1,10 @@
 package com.habitwork.app.backup.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,17 +60,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitwork.app.domain.backup.BackupLocalState
 import com.habitwork.app.domain.backup.BackupMetadata
+import com.habitwork.app.domain.backup.SyncQueueStatus
 import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.components.SuccessFlashBadge
+import com.habitwork.app.ui.components.isSuccessFeedbackMessage
+import com.habitwork.app.ui.components.rememberAppHaptics
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
 
-private val BackupBlue = Color(0xFF4D8BFF)
-private val BackupPurple = Color(0xFFA77BFF)
-private val BackupPink = Color(0xFFFF5C8A)
-private val BackupRed = Color(0xFFEF4444)
-private val BackupGreen = Color(0xFF22C55E)
 
 @Composable
 fun BackupScreen(
@@ -75,12 +83,34 @@ fun BackupScreen(
     viewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = rememberAppHaptics()
+    val context = LocalContext.current
     var showConsent by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showOverwriteConfirm by remember { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) viewModel.exportFile(context.contentResolver, uri)
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.chooseImportFile(context.contentResolver, uri)
+    }
+    val onExportFile = {
+        exportLauncher.launch("habitwork-backup-${LocalDate.now()}.json")
+    }
+    val onImportFile = {
+        importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+    }
+    val fileActionsEnabled = !state.busy && !state.exportBusy && !state.importing
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
+    }
+    LaunchedEffect(state.message) {
+        if (isSuccessFeedbackMessage(state.message)) haptics.confirm()
     }
 
     Box(
@@ -89,7 +119,7 @@ fun BackupScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1B2238),
+                        HabitTints.Indigo,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -107,19 +137,19 @@ fun BackupScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.streaks_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Cloud backup",
+                        text = stringResource(R.string.account_cloud_backup),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "Opt-in backup of this phone's data to your account.",
+                        text = stringResource(R.string.backup_opt_in_backup_of_this_phone_s_data_to_your_a),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -128,7 +158,7 @@ fun BackupScreen(
                     IconButton(onClick = { viewModel.refresh() }) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh backup status",
+                            contentDescription = stringResource(R.string.backup_refresh_backup_status),
                             tint = MaterialTheme.colorScheme.onBackground,
                         )
                     }
@@ -143,7 +173,13 @@ fun BackupScreen(
 
                 !state.signedIn -> SignedOutBackupContent(
                     message = state.message,
+                    error = state.error,
                     onOpenAccount = onOpenAccount,
+                    onExportFile = onExportFile,
+                    onImportFile = onImportFile,
+                    fileActionsEnabled = fileActionsEnabled,
+                    onClearError = viewModel::clearError,
+                    onClearMessage = viewModel::clearMessage,
                 )
 
                 else -> LazyColumn(
@@ -154,16 +190,16 @@ fun BackupScreen(
                     if (state.offline) {
                         item {
                             BackupBanner(
-                                text = "No internet. You can keep using the app. Back up and restore need a connection.",
-                                color = BackupPurple,
+                                text = stringResource(R.string.backup_no_internet_you_can_keep_using_the_app_back),
+                                color = HabitAccents.Purple,
                             )
                         }
                     }
                     state.error?.let { error ->
-                        item { BackupBanner(error, BackupRed, viewModel::clearError) }
+                        item { BackupBanner(error, HabitAccents.Red, viewModel::clearError) }
                     }
                     state.message?.let { message ->
-                        item { BackupBanner(message, BackupBlue, viewModel::clearMessage) }
+                        item { BackupBanner(message, HabitAccents.Blue, viewModel::clearMessage) }
                     }
 
                     item { AccountRow(state) }
@@ -181,7 +217,18 @@ fun BackupScreen(
                                 },
                             )
                         }
-                        item { StatusCard(local, cloud, state.offline, state.message) }
+                        item {
+                            StatusCard(
+                                local = local,
+                                cloud = cloud,
+                                offline = state.offline,
+                                sessionMessage = state.message,
+                                pendingChanges = state.pendingChanges,
+                                queueStatus = state.queueStatus,
+                                queueRetryAtMillis = state.queueRetryAtMillis,
+                                queueAttempts = state.queueAttempts,
+                            )
+                        }
 
                         if (local.enabled) {
                             if (local.conflict) {
@@ -195,12 +242,12 @@ fun BackupScreen(
                             } else {
                                 item {
                                     DuolingoButton(
-                                        text = "Back up now",
+                                        text = stringResource(R.string.backup_back_up_now),
                                         onClick = { onOpenUpload(false) },
                                         enabled = !state.offline && !state.busy,
                                         leadingIcon = Icons.Default.Cloud,
-                                        containerColor = BackupBlue,
-                                        contentColor = Color.White,
+                                        containerColor = HabitAccents.Blue,
+                                        contentColor = HabitAccents.OnAccent,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -215,7 +262,11 @@ fun BackupScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    text = if (cloud == null) "Restore from backup (No backup found)" else "Restore from backup",
+                                    text = if (cloud == null) {
+                                        stringResource(R.string.backup_restore_no_copy_button)
+                                    } else {
+                                        stringResource(R.string.backup_restore_button)
+                                    },
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
@@ -233,38 +284,50 @@ fun BackupScreen(
                                         Icon(
                                             imageVector = Icons.Default.DeleteForever,
                                             contentDescription = null,
-                                            tint = BackupRed,
+                                            tint = HabitAccents.Red,
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Delete cloud copy", color = BackupRed, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.backup_delete_cloud_copy), color = HabitAccents.Red, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
                         }
 
+                        item {
+                            BackupFileCard(
+                                onExport = onExportFile,
+                                onImport = onImportFile,
+                                enabled = fileActionsEnabled,
+                            )
+                        }
                         item { WhatIsBackedUpCard() }
                         item {
                             TextButton(
                                 onClick = onOpenAccount,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Manage account", fontWeight = FontWeight.Bold) }
+                            ) { Text(stringResource(R.string.backup_manage_account), fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
             }
         }
+        SuccessFlashBadge(
+            trigger = state.message?.takeIf { isSuccessFeedbackMessage(it) },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 80.dp),
+        )
     }
 
     if (showConsent) {
         AlertDialog(
             onDismissRequest = { showConsent = false },
-            title = { Text("Turn on cloud backup?", fontWeight = FontWeight.ExtraBold) },
+            title = { Text(stringResource(R.string.backup_turn_on_cloud_backup), fontWeight = FontWeight.ExtraBold) },
             text = {
                 Text(
-                    "HabitWork will upload this phone's habits, tasks, journal, reviews, calendar and focus history " +
-                        "to your account on the server. It will not upload your local Allies contacts. " +
-                        "Only your account can restore this data. You can turn backup off and delete the cloud copy at any time."
+                    stringResource(R.string.backup_habitwork_will_upload_this_phone_s_habits_ta) +
+                        stringResource(R.string.backup_consent_tail)
                 )
             },
             confirmButton = {
@@ -273,10 +336,10 @@ fun BackupScreen(
                     showOverwriteConfirm = false
                     viewModel.enableBackup()
                     onOpenUpload(false)
-                }) { Text("Turn on and back up", fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.backup_turn_on_and_back_up), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showConsent = false }) { Text("Cancel") }
+                TextButton(onClick = { showConsent = false }) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
@@ -284,18 +347,18 @@ fun BackupScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete the cloud copy?", fontWeight = FontWeight.ExtraBold) },
+            title = { Text(stringResource(R.string.backup_delete_the_cloud_copy), fontWeight = FontWeight.ExtraBold) },
             text = {
-                Text("Your data on this phone stays. You cannot restore this copy after it is deleted.")
+                Text(stringResource(R.string.backup_your_data_on_this_phone_stays_you_cannot_res))
             },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
                     viewModel.deleteCloudCopy()
-                }) { Text("Delete cloud copy", color = BackupRed, fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.backup_delete_cloud_copy), color = HabitAccents.Red, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
@@ -303,52 +366,90 @@ fun BackupScreen(
     if (showOverwriteConfirm) {
         AlertDialog(
             onDismissRequest = { showOverwriteConfirm = false },
-            title = { Text("Overwrite cloud copy?", fontWeight = FontWeight.ExtraBold) },
+            title = { Text(stringResource(R.string.backup_overwrite_cloud_copy), fontWeight = FontWeight.ExtraBold) },
             text = {
-                Text("Replace the cloud copy with this phone's data? You will lose the newer cloud copy.")
+                Text(stringResource(R.string.backup_replace_the_cloud_copy_with_this_phone_s_dat))
             },
             confirmButton = {
                 TextButton(onClick = {
                     showOverwriteConfirm = false
                     onOpenUpload(true)
-                }) { Text("Overwrite cloud copy", color = BackupRed, fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.backup_overwrite_cloud_copy_2), color = HabitAccents.Red, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showOverwriteConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showOverwriteConfirm = false }) { Text(stringResource(R.string.streaks_cancel)) }
+            },
+        )
+    }
+
+    if (state.importConfirm) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissImport,
+            title = { Text(stringResource(R.string.backup_import_backup_file), fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    stringResource(R.string.backup_this_replaces_the_habits_tasks_journal_revie) +
+                        stringResource(R.string.backup_import_warning_tail)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmImport) {
+                    Text(stringResource(R.string.backup_replace_and_restore), color = HabitAccents.Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissImport) { Text(stringResource(R.string.streaks_cancel)) }
             },
         )
     }
 }
 
 @Composable
-private fun SignedOutBackupContent(message: String?, onOpenAccount: () -> Unit) {
+private fun SignedOutBackupContent(
+    message: String?,
+    error: String?,
+    onOpenAccount: () -> Unit,
+    onExportFile: () -> Unit,
+    onImportFile: () -> Unit,
+    fileActionsEnabled: Boolean,
+    onClearError: () -> Unit,
+    onClearMessage: () -> Unit,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        message?.let { item { BackupBanner(it, BackupBlue) } }
+        message?.let { item { BackupBanner(it, HabitAccents.Blue, onClearMessage) } }
+        error?.let { item { BackupBanner(it, HabitAccents.Red, onClearError) } }
         item {
             Text(
-                text = "Cloud backup saves your habits, tasks, journal and history to your account. It is off until you turn it on.",
+                text = stringResource(R.string.backup_cloud_backup_saves_your_habits_tasks_journal),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
         item {
             DuolingoButton(
-                text = "Sign in to set up backup",
+                text = stringResource(R.string.backup_sign_in_to_set_up_backup),
                 onClick = onOpenAccount,
                 leadingIcon = Icons.Default.Cloud,
-                containerColor = BackupBlue,
-                contentColor = Color.White,
+                containerColor = HabitAccents.Blue,
+                contentColor = HabitAccents.OnAccent,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            BackupFileCard(
+                onExport = onExportFile,
+                onImport = onImportFile,
+                enabled = fileActionsEnabled,
             )
         }
         item { WhatIsBackedUpCard() }
         item {
             Text(
-                text = "Your data stays on this phone unless you turn on cloud backup.",
+                text = stringResource(R.string.backup_your_data_stays_on_this_phone_unless_you_tur),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -377,10 +478,10 @@ private fun AccountRow(state: BackupUiState) {
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(BackupPurple, BackupPink))),
+                    .background(Brush.linearGradient(listOf(HabitAccents.Purple, HabitAccents.Pink))),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(initials, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(initials, fontWeight = FontWeight.ExtraBold, color = HabitAccents.OnAccent)
             }
             Spacer(Modifier.width(12.dp))
             Column {
@@ -390,9 +491,9 @@ private fun AccountRow(state: BackupUiState) {
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "@${state.username}",
+                    text = stringResource(R.string.common_handle, state.username),
                     fontSize = 12.sp,
-                    color = BackupBlue,
+                    color = HabitAccents.Blue,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -419,16 +520,17 @@ private fun BackupSwitchCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Cloud backup",
+                    text = stringResource(R.string.account_cloud_backup),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = if (local.enabled) {
-                        if (offline) "On. Waiting for the internet." else "On. Automatic upload is active."
+                        if (offline) stringResource(R.string.backup_status_on_waiting)
+                        else stringResource(R.string.backup_status_on_active)
                     } else {
-                        "Off. Your data stays on this phone."
+                        stringResource(R.string.backup_status_off)
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -449,20 +551,37 @@ private fun StatusCard(
     cloud: BackupMetadata?,
     offline: Boolean,
     sessionMessage: String?,
+    pendingChanges: Int,
+    queueStatus: SyncQueueStatus?,
+    queueRetryAtMillis: Long?,
+    queueAttempts: Int,
 ) {
+    val pendingText = pluralStringResource(R.plurals.backup_changes, pendingChanges, pendingChanges)
     val status = when {
-        local.conflict -> "Paused — the cloud copy is newer. Restore it or overwrite it."
-        sessionMessage?.contains("Session ended", ignoreCase = true) == true -> "Paused — sign in again"
+        local.conflict || queueStatus == SyncQueueStatus.CONFLICT ->
+            stringResource(R.string.backup_status_conflict)
+        sessionMessage?.contains("Session ended", ignoreCase = true) == true ||
+            queueStatus == SyncQueueStatus.SESSION_EXPIRED ->
+            stringResource(R.string.backup_status_session_expired)
         !local.enabled && cloud != null -> {
             val whenText = cloud.updatedAt.takeIf { it.length >= 10 }?.substring(0, 10) ?: cloud.updatedAt
-            "Backup is off. Your last cloud copy from $whenText is still on the server. Delete it any time."
+            stringResource(R.string.backup_status_off_with_copy, whenText)
         }
-        !local.enabled -> "Off. Your data stays on this phone."
-        offline -> "Offline — changes will upload when the internet returns"
-        local.lastBackupAtMillis == null -> "Never backed up"
-        local.dirty -> "Pending changes — waiting to upload"
-        else -> "Last backup: ${formatDateTime(local.lastBackupAtMillis!!)}" +
-            (cloud?.let { " · ${formatBytes(it.sizeBytes)}" } ?: "")
+        !local.enabled -> stringResource(R.string.backup_status_off)
+        queueStatus == SyncQueueStatus.RETRY -> {
+            val suffix = queueRetryAtMillis?.let {
+                stringResource(R.string.backup_status_next_try_suffix, formatDateTime(it))
+            } ?: ""
+            stringResource(R.string.backup_status_retry, pendingText, queueAttempts, suffix)
+        }
+        offline -> stringResource(R.string.backup_status_offline, pendingText)
+        queueStatus == SyncQueueStatus.PENDING && pendingChanges > 0 ->
+            stringResource(R.string.backup_status_uploading, pendingText)
+        pendingChanges > 0 -> stringResource(R.string.backup_status_pending_waiting, pendingText)
+        local.lastBackupAtMillis == null -> stringResource(R.string.backup_status_never)
+        local.dirty -> stringResource(R.string.backup_status_pending_changes)
+        else -> stringResource(R.string.backup_status_last_backup, formatDateTime(local.lastBackupAtMillis!!)) +
+            (cloud?.let { stringResource(R.string.backup_status_last_backup_size, formatBytes(it.sizeBytes)) } ?: "")
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -472,7 +591,7 @@ private fun StatusCard(
         Text(
             text = status,
             fontSize = 13.sp,
-            color = if (local.conflict) BackupRed else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (local.conflict) HabitAccents.Red else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (local.conflict) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.padding(12.dp),
         )
@@ -495,13 +614,17 @@ private fun ConflictCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "The cloud copy is newer.",
+                text = stringResource(R.string.backup_the_cloud_copy_is_newer),
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             cloud?.let {
                 Text(
-                    text = "It was backed up from ${it.deviceLabel ?: "another device"} on ${formatDateTimeIso(it.updatedAt)}.",
+                    text = stringResource(
+                        R.string.backup_from_device_on,
+                        it.deviceLabel ?: stringResource(R.string.profile_another_device),
+                        formatDateTimeIso(it.updatedAt),
+                    ),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                 )
@@ -511,12 +634,12 @@ private fun ConflictCard(
                     onClick = onRestore,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
-                ) { Text("Restore cloud copy") }
+                ) { Text(stringResource(R.string.backup_restore_cloud_copy)) }
                 OutlinedButton(
                     onClick = onOverwrite,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
-                ) { Text("Overwrite cloud copy", color = BackupRed) }
+                ) { Text(stringResource(R.string.backup_overwrite_cloud_copy_2), color = HabitAccents.Red) }
             }
         }
     }
@@ -528,27 +651,80 @@ private fun CloudCopyCard(cloud: BackupMetadata) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        border = BorderStroke(1.dp, BackupGreen.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, HabitAccents.Green.copy(alpha = 0.45f)),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = "Cloud copy",
+                text = stringResource(R.string.backup_cloud_copy),
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Revision ${cloud.revision} · ${formatBytes(cloud.sizeBytes)} · ${formatDateTimeIso(cloud.updatedAt)}",
+                text = stringResource(
+                    R.string.backup_revision_line,
+                    cloud.revision,
+                    formatBytes(cloud.sizeBytes),
+                    formatDateTimeIso(cloud.updatedAt),
+                ),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Device: ${cloud.deviceLabel ?: "Unknown"}",
+                text = stringResource(
+                    R.string.backup_device,
+                    cloud.deviceLabel ?: stringResource(R.string.restore_unknown),
+                ),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun BackupFileCard(
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    enabled: Boolean,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.backup_backup_file),
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.backup_export_this_phone_s_progress_to_a_file_or_re) +
+                    stringResource(R.string.backup_file_not_encrypted_note),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = onExport,
+                    enabled = enabled,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.backup_export_file), fontWeight = FontWeight.Bold) }
+                OutlinedButton(
+                    onClick = onImport,
+                    enabled = enabled,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.backup_import_file), fontWeight = FontWeight.Bold) }
+            }
         }
     }
 }
@@ -566,20 +742,19 @@ private fun WhatIsBackedUpCard() {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = "What is backed up",
+                text = stringResource(R.string.backup_what_is_backed_up),
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Habits and routines, schedules, completions, relapses, streak freezes and snapshots, " +
-                    "habit reminders, tasks, lists, subtasks, task history, day reviews, review items, " +
-                    "review templates, calendar events, finished or cancelled focus sessions, and journal entries.",
+                text = stringResource(R.string.backup_habits_and_routines_schedules_completions_re) +
+                    stringResource(R.string.backup_what_included_tail),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Stays on this phone: local Allies contacts, reminder snooze state, active focus timers, " +
-                    "account tokens and app settings.",
+                text = stringResource(R.string.backup_stays_on_this_phone_local_allies_contacts_re) +
+                    stringResource(R.string.backup_what_local_tail),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -605,7 +780,7 @@ private fun BackupBanner(text: String, color: Color, onDismiss: (() -> Unit)? = 
                 modifier = Modifier.weight(1f),
             )
             if (onDismiss != null) {
-                TextButton(onClick = onDismiss) { Text("OK") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_ok)) }
             }
         }
     }

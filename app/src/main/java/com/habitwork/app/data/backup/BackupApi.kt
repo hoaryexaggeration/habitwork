@@ -12,7 +12,12 @@ import kotlinx.serialization.json.Json
 
 interface BackupRemoteDataSource {
     suspend fun metadata(): BackupMetadata?
-    suspend fun upload(payload: ByteArray, baseRevision: Int, deviceLabel: String?): BackupMetadata
+    suspend fun upload(
+        payload: ByteArray,
+        baseRevision: Int,
+        deviceLabel: String?,
+        idempotencyKey: String? = null,
+    ): BackupMetadata
     suspend fun download(): BackupDownload
     suspend fun delete()
 }
@@ -86,6 +91,10 @@ class BackupApi(
                 BackupErrorKind.INVALID,
                 "HabitWork could not prepare this backup. The cloud copy did not change.",
             )
+            response.status == 409 && body.code == "BACKUP_IDEMPOTENCY_CONFLICT" -> BackupException(
+                BackupErrorKind.IDEMPOTENCY_CONFLICT,
+                "This retry does not match the original upload.",
+            )
             response.status == 409 || body.code == "BACKUP_CHANGED" -> BackupException(
                 BackupErrorKind.CONFLICT,
                 "The cloud copy is newer.",
@@ -133,11 +142,13 @@ class BackupApi(
         payload: ByteArray,
         baseRevision: Int,
         deviceLabel: String?,
+        idempotencyKey: String?,
     ): BackupMetadata {
         val headers = buildMap {
             put("Content-Type", "application/json; charset=utf-8")
             put("X-Backup-Base-Revision", baseRevision.toString())
             if (!deviceLabel.isNullOrBlank()) put("X-Device-Label", deviceLabel)
+            if (!idempotencyKey.isNullOrBlank()) put("X-Idempotency-Key", idempotencyKey)
         }
         val response = try {
             api.rawRequest("PUT", "/backup", body = payload, headers = headers)

@@ -1,5 +1,7 @@
 package com.habitwork.app.backup.ui
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -7,15 +9,19 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.habitwork.app.HabitWorkApp
+import com.habitwork.app.data.backup.BackupPayloadCodec
 import com.habitwork.app.domain.backup.BackupErrorKind
 import com.habitwork.app.domain.backup.BackupException
 import com.habitwork.app.domain.backup.BackupLocalState
 import com.habitwork.app.domain.backup.BackupMetadata
+import com.habitwork.app.domain.backup.SyncQueueStatus
 import com.habitwork.app.domain.repository.BackupRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class BackupUiState(
     val isLoading: Boolean = true,
@@ -29,6 +35,14 @@ data class BackupUiState(
     val checkingCloud: Boolean = false,
     val offline: Boolean = false,
     val busy: Boolean = false,
+    val exportBusy: Boolean = false,
+    val importConfirm: Boolean = false,
+    val importing: Boolean = false,
+    val importFileName: String? = null,
+    val pendingChanges: Int = 0,
+    val queueStatus: SyncQueueStatus? = null,
+    val queueRetryAtMillis: Long? = null,
+    val queueAttempts: Int = 0,
     val message: String? = null,
     val error: String? = null,
 )
@@ -39,6 +53,7 @@ class BackupViewModel(
 
     private val _state = MutableStateFlow(BackupUiState())
     val state: StateFlow<BackupUiState> = _state
+    private var pendingImportBytes: ByteArray? = null
 
     init {
         refresh()
@@ -58,6 +73,10 @@ class BackupViewModel(
                     local = null,
                     cloud = null,
                     checkingCloud = false,
+                    pendingChanges = 0,
+                    queueStatus = null,
+                    queueRetryAtMillis = null,
+                    queueAttempts = 0,
                 )
             }
             return
@@ -74,6 +93,7 @@ class BackupViewModel(
                 local = backupRepository.localStateFor(session.userId),
             )
         }
+        refreshSyncStatus()
         viewModelScope.launch {
             try {
                 val metadata = backupRepository.getCloudMetadata()
@@ -110,6 +130,21 @@ class BackupViewModel(
         }
     }
 
+    private fun refreshSyncStatus() {
+        viewModelScope.launch {
+            val pending = runCatching { backupRepository.pendingOutboxCount() }.getOrDefault(0)
+            val queue = runCatching { backupRepository.syncQueueState() }.getOrNull()
+            _state.update {
+                it.copy(
+                    pendingChanges = pending,
+                    queueStatus = queue?.status,
+                    queueRetryAtMillis = queue?.nextAttemptAtMillis,
+                    queueAttempts = queue?.attempts ?: 0,
+                )
+            }
+        }
+    }
+
     private fun handleSessionExpired() {
         backupRepository.cancelAutomaticUploads()
         _state.update {
@@ -118,6 +153,9 @@ class BackupViewModel(
                 signedIn = false,
                 local = null,
                 cloud = null,
+                pendingChanges = 0,
+                queueStatus = SyncQueueStatus.SESSION_EXPIRED,
+                queueRetryAtMillis = null,
                 message = "Session ended. Sign in again.",
             )
         }
@@ -138,6 +176,7 @@ class BackupViewModel(
                 error = null,
             )
         }
+        refreshSyncStatus()
     }
 
     fun disableBackup() {
@@ -150,6 +189,7 @@ class BackupViewModel(
                 error = null,
             )
         }
+        refreshSyncStatus()
     }
 
     fun deleteCloudCopy() {
@@ -192,6 +232,95 @@ class BackupViewModel(
 
     fun clearError() {
         _state.update { it.copy(error = null) }
+    }
+
+    fun exportFile(resolver: ContentResolver, uri: Uri) {
+        _state.update { it.copy(exportBusy = true, error = null, message = null) }
+        viewModelScope.launch {
+            try {
+                val bytes = backupRepository.exportSnapshot()
+                withContext(Dispatchers.IO) {
+                    val stream = resolver.openOutputStream(uri, "wt")
+                        ?: throw IllegalStateException("Could not open the file.")
+                    stream.use { it.write(bytes) }
+                }
+                _state.update { it.copy(exportBusy = false, message = "Backup file exported.") }
+            } catch (e: BackupException) {
+                _state.update { it.copy(exportBusy = false, error = e.message) }
+            } catch (_: Throwable) {
+                _state.update {
+                    it.copy(exportBusy = false, error = "Could not export the backup file. Try again.")
+                }
+            }
+        }
+    }
+
+    fun chooseImportFile(resolver: ContentResolver, uri: Uri) {
+        _state.update { it.copy(error = null, message = null) }
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    val stream = resolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Could not open the file.")
+                    stream.use { it.readBytes() }
+                }
+                BackupPayloadCodec.decodeAndValidate(bytes)
+                pendingImportBytes = bytes
+                _state.update {
+                    it.copy(
+                        importConfirm = true,
+                        importFileName = uri.lastPathSegment,
+                        error = null,
+                    )
+                }
+            } catch (e: BackupException) {
+                _state.update {
+                    it.copy(
+                        error = e.message
+                            ?: "This backup file is damaged and cannot be restored. Nothing changed on this phone.",
+                    )
+                }
+            } catch (_: Throwable) {
+                _state.update { it.copy(error = "Could not read the backup file. Try again.") }
+            }
+        }
+    }
+
+    fun confirmImport() {
+        val bytes = pendingImportBytes ?: return
+        _state.update {
+            it.copy(importConfirm = false, importing = true, error = null, message = null)
+        }
+        viewModelScope.launch {
+            try {
+                val result = backupRepository.importSnapshot(bytes)
+                pendingImportBytes = null
+                val total = result.counts.values.sum()
+                _state.update {
+                    it.copy(
+                        importing = false,
+                        importFileName = null,
+                        message = "Backup file restored. $total records restored.",
+                        local = it.userId?.let { uid -> backupRepository.localStateFor(uid) },
+                    )
+                }
+                refresh()
+            } catch (e: BackupException) {
+                _state.update { it.copy(importing = false, error = e.message) }
+            } catch (_: Throwable) {
+                _state.update {
+                    it.copy(
+                        importing = false,
+                        error = "Could not restore the backup file. Nothing changed on this phone.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissImport() {
+        pendingImportBytes = null
+        _state.update { it.copy(importConfirm = false, importFileName = null) }
     }
 
     companion object {

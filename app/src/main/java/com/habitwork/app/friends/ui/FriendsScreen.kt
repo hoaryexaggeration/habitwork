@@ -1,5 +1,7 @@
 package com.habitwork.app.friends.ui
 
+import androidx.compose.ui.res.stringResource
+import com.habitwork.app.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,12 +61,9 @@ import com.habitwork.app.domain.social.PublicUser
 import com.habitwork.app.domain.social.ReportReason
 import com.habitwork.app.domain.social.UserRelation
 import com.habitwork.app.ui.components.DuolingoButton
+import com.habitwork.app.ui.theme.HabitAccents
+import com.habitwork.app.ui.theme.HabitTints
 
-private val FriendsBlue = Color(0xFF4D8BFF)
-private val FriendsPurple = Color(0xFFA77BFF)
-private val FriendsPink = Color(0xFFFF5C8A)
-private val FriendsGreen = Color(0xFF22C55E)
-private val FriendsRed = Color(0xFFEF4444)
 
 @Composable
 fun FriendsScreen(
@@ -81,7 +80,7 @@ fun FriendsScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF1B2238),
+                        HabitTints.Indigo,
                         MaterialTheme.colorScheme.background,
                         MaterialTheme.colorScheme.background,
                     )
@@ -99,19 +98,19 @@ fun FriendsScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.streaks_back),
                         tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Friends",
+                        text = stringResource(R.string.account_friends),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = "In-app accounts. Separate from local Allies.",
+                        text = stringResource(R.string.friends_in_app_accounts_separate_from_local_allies),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -120,7 +119,7 @@ fun FriendsScreen(
                     IconButton(onClick = { viewModel.refresh() }) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = stringResource(R.string.friends_refresh),
                             tint = MaterialTheme.colorScheme.onBackground,
                         )
                     }
@@ -143,10 +142,10 @@ fun FriendsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     state.message?.let { message ->
-                        item { FriendsBanner(message, FriendsBlue, viewModel::clearMessage) }
+                        item { FriendsBanner(message, HabitAccents.Blue, viewModel::clearMessage) }
                     }
                     state.error?.let { error ->
-                        item { FriendsBanner(error, FriendsRed, viewModel::clearMessage) }
+                        item { FriendsBanner(error, HabitAccents.Red, viewModel::clearMessage) }
                     }
                     if (state.isLoading) {
                         item {
@@ -154,11 +153,11 @@ fun FriendsScreen(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
-                                    color = FriendsBlue,
+                                    color = HabitAccents.Blue,
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "Loading friends...",
+                                    text = stringResource(R.string.friends_loading_friends),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -180,7 +179,7 @@ fun FriendsScreen(
                     }
 
                     if (state.incoming.isNotEmpty()) {
-                        item { SectionTitle("Incoming requests", state.incoming.size) }
+                        item { SectionTitle(stringResource(R.string.friends_section_incoming), state.incoming.size) }
                         items(state.incoming.size) { index ->
                             val request = state.incoming[index]
                             IncomingRequestCard(
@@ -193,7 +192,7 @@ fun FriendsScreen(
                     }
 
                     if (state.outgoing.isNotEmpty()) {
-                        item { SectionTitle("Sent requests", state.outgoing.size) }
+                        item { SectionTitle(stringResource(R.string.friends_section_sent), state.outgoing.size) }
                         items(state.outgoing.size) { index ->
                             val request = state.outgoing[index]
                             OutgoingRequestCard(
@@ -204,10 +203,10 @@ fun FriendsScreen(
                         }
                     }
 
-                    item { SectionTitle("Friends", state.friends.size) }
+                    item { SectionTitle(stringResource(R.string.friends_section_friends), state.friends.size) }
                     if (state.friends.isEmpty()) {
                         item {
-                            EmptyNote("No friends yet. Search by username to send a request. Local Allies stay separate.")
+                            EmptyNote(stringResource(R.string.friends_empty_note))
                         }
                     } else {
                         items(state.friends.size) { index ->
@@ -223,7 +222,7 @@ fun FriendsScreen(
                     }
 
                     if (state.blocks.isNotEmpty()) {
-                        item { SectionTitle("Blocked", state.blocks.size) }
+                        item { SectionTitle(stringResource(R.string.friends_section_blocked), state.blocks.size) }
                         items(state.blocks.size) { index ->
                             val blocked = state.blocks[index]
                             BlockedCard(
@@ -266,32 +265,32 @@ private fun SignedOutFriendsNote(message: String?, onOpenAccount: () -> Unit) {
                 modifier = Modifier
                     .size(84.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(FriendsPurple, FriendsPink))),
+                    .background(Brush.linearGradient(listOf(HabitAccents.Purple, HabitAccents.Pink))),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.Group,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = HabitAccents.OnAccent,
                     modifier = Modifier.size(40.dp),
                 )
             }
             Text(
-                text = "Friends need an account",
+                text = stringResource(R.string.friends_friends_need_an_account),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = message ?: "Sign in or create an account to search for people and manage friend requests. Local features and local Allies work offline without an account.",
+                text = message ?: stringResource(R.string.friends_signed_out_note),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             DuolingoButton(
-                text = "Open account",
+                text = stringResource(R.string.friends_open_account),
                 onClick = onOpenAccount,
-                containerColor = FriendsBlue,
-                contentColor = Color.White,
+                containerColor = HabitAccents.Blue,
+                contentColor = HabitAccents.OnAccent,
             )
         }
     }
@@ -314,7 +313,7 @@ private fun FriendsBanner(text: String, color: Color, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text("OK") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.account_ok)) }
         }
     }
 }
@@ -334,12 +333,12 @@ private fun SectionTitle(title: String, count: Int) {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
-        Surface(shape = CircleShape, color = FriendsBlue.copy(alpha = 0.18f)) {
+        Surface(shape = CircleShape, color = HabitAccents.Blue.copy(alpha = 0.18f)) {
             Text(
                 text = count.toString(),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = FriendsBlue,
+                color = HabitAccents.Blue,
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
             )
         }
@@ -389,12 +388,12 @@ private fun SearchCard(
                 Icon(
                     imageVector = Icons.Default.PersonSearch,
                     contentDescription = null,
-                    tint = FriendsBlue,
+                    tint = HabitAccents.Blue,
                     modifier = Modifier.size(22.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Find people",
+                    text = stringResource(R.string.friends_find_people),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -403,25 +402,25 @@ private fun SearchCard(
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                label = { Text("Search by username") },
+                label = { Text(stringResource(R.string.friends_search_by_username)) },
                 singleLine = true,
                 enabled = !isBusy,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             DuolingoButton(
-                text = "Search",
+                text = stringResource(R.string.friends_search),
                 onClick = onSearch,
                 enabled = !isBusy,
-                containerColor = FriendsBlue,
-                contentColor = Color.White,
+                containerColor = HabitAccents.Blue,
+                contentColor = HabitAccents.OnAccent,
                 horizontalPadding = 14.dp,
                 verticalPadding = 10.dp,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (hasSearched && results.isEmpty()) {
                 Text(
-                    text = "No users found. Usernames are 3 to 20 characters.",
+                    text = stringResource(R.string.friends_no_users_found_usernames_are_3_to_20_charact),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -453,7 +452,7 @@ private fun SearchResultRow(
         InitialAvatar(
             initials = user.avatarInitials,
             name = user.displayName,
-            color = FriendsPurple,
+            color = HabitAccents.Purple,
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -465,7 +464,7 @@ private fun SearchResultRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "@${user.username}",
+                text = stringResource(R.string.common_handle, user.username),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -482,18 +481,18 @@ private fun SearchResultRow(
         when (user.relation) {
             UserRelation.NONE -> {
                 TextButton(onClick = onSendRequest, enabled = !isBusy) {
-                    Text("Add friend", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.friends_add_friend), fontWeight = FontWeight.Bold)
                 }
             }
-            UserRelation.REQUEST_SENT -> LabelPill("Request sent", FriendsBlue)
-            UserRelation.REQUEST_RECEIVED -> LabelPill("Wants to add you", FriendsPink)
-            UserRelation.FRIEND -> LabelPill("Friends", FriendsGreen)
-            UserRelation.BLOCKED_BY_ME -> LabelPill("Blocked", FriendsRed)
+            UserRelation.REQUEST_SENT -> LabelPill(stringResource(R.string.friends_request_sent), HabitAccents.Blue)
+            UserRelation.REQUEST_RECEIVED -> LabelPill(stringResource(R.string.friends_wants_to_add), HabitAccents.Pink)
+            UserRelation.FRIEND -> LabelPill(stringResource(R.string.friends_section_friends), HabitAccents.Green)
+            UserRelation.BLOCKED_BY_ME -> LabelPill(stringResource(R.string.friends_section_blocked), HabitAccents.Red)
         }
         IconButton(onClick = onReport, enabled = !isBusy) {
             Icon(
                 imageVector = Icons.Default.Flag,
-                contentDescription = "Report @${user.username}",
+                contentDescription = stringResource(R.string.friends_report_user, user.username),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
@@ -512,14 +511,14 @@ private fun IncomingRequestCard(
         initials = request.user.avatarInitials,
         name = request.user.displayName,
         username = request.user.username,
-        accent = FriendsPink,
+        accent = HabitAccents.Pink,
     ) {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = onAccept, enabled = !isBusy) {
-                Text("Accept", fontWeight = FontWeight.Bold, color = FriendsGreen)
+                Text(stringResource(R.string.challenge_accept), fontWeight = FontWeight.Bold, color = HabitAccents.Green)
             }
             TextButton(onClick = onReject, enabled = !isBusy) {
-                Text("Decline", fontWeight = FontWeight.Bold, color = FriendsRed)
+                Text(stringResource(R.string.challenge_decline), fontWeight = FontWeight.Bold, color = HabitAccents.Red)
             }
         }
     }
@@ -535,11 +534,11 @@ private fun OutgoingRequestCard(
         initials = request.user.avatarInitials,
         name = request.user.displayName,
         username = request.user.username,
-        accent = FriendsBlue,
-        trailingLabel = "Request sent",
+        accent = HabitAccents.Blue,
+        trailingLabel = stringResource(R.string.friends_request_sent),
     ) {
         TextButton(onClick = onCancel, enabled = !isBusy) {
-            Text("Cancel", fontWeight = FontWeight.Bold, color = FriendsRed)
+            Text(stringResource(R.string.streaks_cancel), fontWeight = FontWeight.Bold, color = HabitAccents.Red)
         }
     }
 }
@@ -556,18 +555,18 @@ private fun FriendCard(
         initials = friend.avatarInitials,
         name = friend.displayName,
         username = friend.username,
-        accent = FriendsGreen,
+        accent = HabitAccents.Green,
     ) {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             TextButton(onClick = onRemove, enabled = !isBusy) {
-                Text("Remove", fontWeight = FontWeight.Bold, color = FriendsRed)
+                Text(stringResource(R.string.friends_remove), fontWeight = FontWeight.Bold, color = HabitAccents.Red)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onBlock, enabled = !isBusy) {
-                    Text("Block", fontSize = 12.sp, color = FriendsRed)
+                    Text(stringResource(R.string.friends_block), fontSize = 12.sp, color = HabitAccents.Red)
                 }
                 TextButton(onClick = onReport, enabled = !isBusy) {
-                    Text("Report", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.friends_report), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -584,10 +583,10 @@ private fun BlockedCard(
         initials = blocked.displayName.take(1).uppercase(),
         name = blocked.displayName,
         username = blocked.username,
-        accent = FriendsRed,
+        accent = HabitAccents.Red,
     ) {
         OutlinedButton(onClick = onUnblock, enabled = !isBusy, shape = RoundedCornerShape(12.dp)) {
-            Text("Unblock", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.friends_unblock), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -625,11 +624,11 @@ private fun PersonCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "@$username",
+                    text = stringResource(R.string.common_handle, username),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                trailingLabel?.let { label -> LabelPill(label, FriendsBlue) }
+                trailingLabel?.let { label -> LabelPill(label, HabitAccents.Blue) }
             }
             actions()
         }
@@ -681,11 +680,11 @@ private fun ReportDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Report @$username", fontWeight = FontWeight.ExtraBold) },
+        title = { Text(stringResource(R.string.friends_report_user, username), fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Reports are private. The other user is not told.",
+                    text = stringResource(R.string.friends_reports_are_private_the_other_user_is_not_to),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -699,7 +698,7 @@ private fun ReportDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note (optional)") },
+                    label = { Text(stringResource(R.string.friends_note_optional)) },
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -707,11 +706,11 @@ private fun ReportDialog(
         },
         confirmButton = {
             TextButton(onClick = { onSend(reason, note) }) {
-                Text("Send report", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.friends_send_report), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.streaks_cancel)) }
         },
     )
 }
